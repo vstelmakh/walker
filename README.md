@@ -33,8 +33,18 @@ curl -fsSL https://raw.githubusercontent.com/vstelmakh/walker/main/install.sh | 
 <details>
 <summary>Manual Installation</summary>
 
-1. Download the binary for your system from the [latest release](https://github.com/vstelmakh/walker/releases/latest).
-2. Rename it to `walker`, make it executable and move it to a directory in your `PATH`:
+1. Download the binary for your system from the latest release:
+   - [macOS Apple Silicon](https://github.com/vstelmakh/walker/releases/latest/download/walker-macos-arm64)
+   - [macOS Intel](https://github.com/vstelmakh/walker/releases/latest/download/walker-macos-amd64)
+   - [Linux x86-64](https://github.com/vstelmakh/walker/releases/latest/download/walker-linux-amd64)
+   - [Linux ARM64](https://github.com/vstelmakh/walker/releases/latest/download/walker-linux-arm64)
+2. Optionally, verify the download. Get [SHA256SUMS](https://github.com/vstelmakh/walker/releases/latest/download/SHA256SUMS)
+   from the same release, put it next to the binary and run:
+   ```bash
+   shasum -a 256 --check --ignore-missing SHA256SUMS
+   ```
+   It prints `OK` after the file name when the binary is intact.
+3. Rename the binary to `walker`, make it executable and move it to a directory in your `PATH`:
    ```bash
    chmod +x walker
    sudo mv walker /usr/local/bin/walker
