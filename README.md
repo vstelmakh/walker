@@ -187,6 +187,11 @@ end
 2. Delete the `lk` function from your shell config. These are the lines you added in [Setup](#setup). Then restart the
    shell.
 
+## Contributing
+
+Found a problem or have an idea? Open an [issue](https://github.com/vstelmakh/walker/issues/new) or a pull request.
+See [CONTRIBUTING](./CONTRIBUTING.md) for details.
+
 ## Credits
 
 [Volodymyr Stelmakh](https://github.com/vstelmakh)  
