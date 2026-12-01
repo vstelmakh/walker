@@ -79,7 +79,8 @@ Add the function to your shell config.
 Add to `~/.bashrc` or `~/.zshrc`:
 ```bash
 function lk {
-  cd "$(walker "$@")"
+  local dir
+  dir="$(walker "$@")" && cd "$dir"
 }
 ```
 
@@ -157,7 +158,8 @@ Configure walker with command line options. To apply an option every time, add i
 Bash and Zsh:
 ```bash
 function lk {
-  cd "$(walker --show-hidden "$@")"
+  local dir
+  dir="$(walker --show-hidden "$@")" && cd "$dir"
 }
 ```
 
