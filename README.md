@@ -33,8 +33,18 @@ curl -fsSL https://raw.githubusercontent.com/vstelmakh/walker/main/install.sh | 
 <details>
 <summary>Manual Installation</summary>
 
-1. Download the binary for your system from the [latest release](https://github.com/vstelmakh/walker/releases/latest).
-2. Rename it to `walker`, make it executable and move it to a directory in your `PATH`:
+1. Download the binary for your system from the latest release:
+   - [macOS Apple Silicon](https://github.com/vstelmakh/walker/releases/latest/download/walker-macos-arm64)
+   - [macOS Intel](https://github.com/vstelmakh/walker/releases/latest/download/walker-macos-amd64)
+   - [Linux x86-64](https://github.com/vstelmakh/walker/releases/latest/download/walker-linux-amd64)
+   - [Linux ARM64](https://github.com/vstelmakh/walker/releases/latest/download/walker-linux-arm64)
+2. Optionally, verify the download. Get [SHA256SUMS](https://github.com/vstelmakh/walker/releases/latest/download/SHA256SUMS)
+   from the same release, put it next to the binary and run:
+   ```bash
+   shasum -a 256 --check --ignore-missing SHA256SUMS
+   ```
+   It prints `OK` after the file name when the binary is intact.
+3. Rename the binary to `walker`, make it executable and move it to a directory in your `PATH`:
    ```bash
    chmod +x walker
    sudo mv walker /usr/local/bin/walker
@@ -69,7 +79,8 @@ Add the function to your shell config.
 Add to `~/.bashrc` or `~/.zshrc`:
 ```bash
 function lk {
-  cd "$(walker "$@")"
+  local dir
+  dir="$(walker "$@")" && cd "$dir"
 }
 ```
 
@@ -147,7 +158,8 @@ Configure walker with command line options. To apply an option every time, add i
 Bash and Zsh:
 ```bash
 function lk {
-  cd "$(walker --show-hidden "$@")"
+  local dir
+  dir="$(walker --show-hidden "$@")" && cd "$dir"
 }
 ```
 
@@ -176,6 +188,11 @@ end
    If you installed it elsewhere, `which walker` shows where it is.
 2. Delete the `lk` function from your shell config. These are the lines you added in [Setup](#setup). Then restart the
    shell.
+
+## Contributing
+
+Found a problem or have an idea? Open an [issue](https://github.com/vstelmakh/walker/issues/new) or a pull request.
+See [CONTRIBUTING](./CONTRIBUTING.md) for details.
 
 ## Credits
 
