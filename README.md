@@ -93,6 +93,47 @@ function lk
 end
 ```
 
+### Jump List (Optional)
+
+A jump list lets you search across a set of directories, for example all your projects, and jump to one of them.
+Walker builds it from glob patterns, so a new project shows up without a change to the function. See
+[Jump List](#jump-list) for how to use it.
+
+Add a second function with your patterns. The examples name it `lkj`, for "walk jump".
+
+Bash and Zsh:
+```bash
+function lkj {
+  local dir
+  dir="$(walker --glob '~/projects/*' --glob '~/clients/*/*' "$@")" && cd "$dir"
+}
+```
+
+Fish:
+```fish
+function lkj
+  set -l dir (walker --glob '~/projects/*' --glob '~/clients/*/*' $argv); and cd $dir
+end
+```
+
+Each pattern adds the directories it matches:
+- `~/projects/*` adds each directory directly in `~/projects`, like `~/projects/walker`.
+- `~/clients/*/*` adds the directories two levels down, like `~/clients/acme/api`, but not `~/clients/acme` itself.
+  To list both levels, add both patterns: `--glob '~/clients/*' --glob '~/clients/*/*'`.
+
+<details>
+<summary>Pattern Rules</summary>
+
+- Quote each pattern, so the shell does not expand it. Walker expands `~` to the home directory itself.
+- A pattern uses the [Go glob syntax](https://pkg.go.dev/path/filepath#Match): `*`, `?` and `[...]`. A relative
+  pattern starts in the current directory. `**` is not supported, because a recursive search can take very long.
+- A pattern without wildcards adds one directory, for example `~/notes`.
+- Only directories are listed, together with symbolic links to directories. Hidden directories are listed with
+  `--show-hidden`, or when the pattern names them, for example `~/.config/*`.
+- `--glob` can't be used together with a directory argument.
+
+</details>
+
 ### Reload the Shell
 
 Restart the shell, or reload it as shown below, for the function to become available.
@@ -150,6 +191,17 @@ best match is selected first.
 | `Ctrl+C`    | Exit without changing directory.                                                                 |
 | Any text    | Search. Pasted text is added to the search too.                                                  |
 
+### Jump List
+
+To use the jump list, add the `lkj` function first, see [Jump List (Optional)](#jump-list-optional).
+
+Run `lkj` to start in the jump list. It shows the full paths of the matching directories. The search looks only at the
+last directory in each path, so `log` finds `~/projects/logger`. Add a `/` to the search to look at the full path, for
+example `acme/api`.
+
+Press `Enter` or `Right` to open a directory. From there, walker works as usual. Go back with `Left` from the opened
+directory to return to the jump list. In the jump list, `Esc` clears the search and then exits.
+
 ## Configuration
 
 Configure walker with command line options. To apply an option every time, add it to the shell function from
@@ -172,9 +224,10 @@ end
 
 ### Options
 
-| Option          | Description                                           |
-|-----------------|-------------------------------------------------------|
-| `--show-hidden` | Show hidden directories (the ones starting with `.`). |
+| Option             | Description                                                                                 |
+|--------------------|---------------------------------------------------------------------------------------------|
+| `--show-hidden`    | Show hidden directories (the ones starting with `.`).                                       |
+| `--glob <pattern>` | Start in the [jump list](#jump-list) of the directories that match the pattern. Repeatable. |
 
 > [!TIP]
 > Run `walker --help` to see all available configuration options.
