@@ -651,6 +651,35 @@ func TestViewJumpListEmpty(t *testing.T) {
 	assertView(t, model, "no matches")
 }
 
+func TestViewJumpListCutsFromLeft(t *testing.T) {
+	model := newJumpListModel(t, fakeJumps{{Name: "~/projects/walker", Path: "/projects/walker"}})
+	theme := model.config.Theme
+	model.Update(tea.WindowSizeMsg{Width: 10, Height: testHeight})
+
+	assertView(t, model, "\n ▌…/walker\n")
+
+	send(model, typed("wal")...)
+	want := theme.Selected.Render("…") + theme.Selected.Render("/") + theme.SelectedMatch.Render("wal") +
+		theme.Selected.Render("ker")
+	if content := model.View().Content; !strings.Contains(content, want) {
+		t.Errorf("View() does not contain the cut entry %q:\n%q", want, content)
+	}
+}
+
+func TestViewJumpListFitsNarrowWidth(t *testing.T) {
+	jumps := fakeJumps{{Name: "~/projects/walker", Path: "/projects/walker"}, {Name: "~/é/日本", Path: "/x/日本"}}
+	for width := 1; width <= 20; width++ {
+		model := newJumpListModel(t, jumps)
+		model.Update(tea.WindowSizeMsg{Width: width, Height: testHeight})
+
+		for i, line := range strings.Split(model.View().Content, "\n") {
+			if got := ansi.StringWidth(line); got > width {
+				t.Errorf("width %d, line %d width = %d: %q", width, i, got, ansi.Strip(line))
+			}
+		}
+	}
+}
+
 func TestViewJumpListOpened(t *testing.T) {
 	model := newJumpListModel(t, testJumps)
 	model.config.Home = "/home"

@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"slices"
 	"testing"
 
 	"charm.land/lipgloss/v2"
@@ -42,6 +43,27 @@ func TestHighlight(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			if got := highlight(test.s, test.positions, base, match); got != test.want {
 				t.Errorf("highlight(%q, %v) = %q, want %q", test.s, test.positions, got, test.want)
+			}
+		})
+	}
+}
+
+func TestPositionsFrom(t *testing.T) {
+	tests := []struct {
+		name      string
+		positions []int
+		offset    int
+		want      []int
+	}{
+		{name: "no positions", positions: nil, offset: 2, want: []int{}},
+		{name: "zero offset", positions: []int{0, 3}, offset: 0, want: []int{0, 3}},
+		{name: "drops before offset", positions: []int{0, 2, 5}, offset: 2, want: []int{0, 3}},
+		{name: "all before offset", positions: []int{0, 1}, offset: 4, want: []int{}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			if got := positionsFrom(test.positions, test.offset); !slices.Equal(got, test.want) {
+				t.Errorf("positionsFrom(%v, %d) = %v, want %v", test.positions, test.offset, got, test.want)
 			}
 		})
 	}

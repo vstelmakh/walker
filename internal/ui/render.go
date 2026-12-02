@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"slices"
 	"strings"
 	"unicode"
 
@@ -55,6 +56,16 @@ func highlight(s string, positions []int, base, match lipgloss.Style) string {
 	}
 	flush(len(s))
 	return b.String()
+}
+
+// positionsFrom returns the positions at or after offset, made relative to offset. The positions must be ascending.
+func positionsFrom(positions []int, offset int) []int {
+	start, _ := slices.BinarySearch(positions, offset)
+	shifted := make([]int, len(positions)-start)
+	for i, position := range positions[start:] {
+		shifted[i] = position - offset
+	}
+	return shifted
 }
 
 func firstKeyLabel(keys []string, labels map[string]string) string {

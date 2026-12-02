@@ -286,6 +286,8 @@ func (m *Model) list() []string {
 	return lines
 }
 
+// entry cuts a path that does not fit from the left, so its last part stays visible.
+// A name without a separator is cut from the right.
 func (m *Model) entry(entry nav.Entry, selected bool) string {
 	theme := m.config.Theme
 	base, match := theme.Entry, theme.EntryMatch
@@ -293,11 +295,19 @@ func (m *Model) entry(entry nav.Entry, selected bool) string {
 		base, match = theme.Selected, theme.SelectedMatch
 	}
 
-	text := highlight(entry.Name, entry.Matched, base, match)
-	if width := m.rowWidth(); ansi.StringWidth(text) > width {
-		text = ansi.Truncate(text, width, base.Render(theme.EllipsisSymbol))
+	name, width := entry.Name, m.rowWidth()
+	excess := ansi.StringWidth(name) - width
+	switch {
+	case excess <= 0:
+		return m.listRow(highlight(name, entry.Matched, base, match), selected)
+	case !strings.ContainsRune(name, filepath.Separator):
+		text := ansi.Truncate(highlight(name, entry.Matched, base, match), width, base.Render(theme.EllipsisSymbol))
+		return m.listRow(text, selected)
 	}
-	return m.listRow(text, selected)
+
+	rest := ansi.TruncateLeft(name, excess+ansi.StringWidth(theme.EllipsisSymbol), "")
+	positions := positionsFrom(entry.Matched, len(name)-len(rest))
+	return m.listRow(base.Render(theme.EllipsisSymbol)+highlight(rest, positions, base, match), selected)
 }
 
 // listRow starts a selected row with the marker and fills it to the full width.
