@@ -3,7 +3,6 @@ package ui
 import (
 	"slices"
 	"strings"
-	"unicode"
 
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
@@ -16,17 +15,6 @@ func truncateLeft(s string, width int, ellipsis string) string {
 		return s
 	}
 	return ellipsis + ansi.TruncateLeft(s, excess+ansi.StringWidth(ellipsis), "")
-}
-
-// Keeps the first line of pasted text and drops the control characters.
-func sanitizePaste(s string) string {
-	s, _, _ = strings.Cut(strings.ReplaceAll(s, "\r", "\n"), "\n")
-	return strings.Map(func(r rune) rune {
-		if unicode.IsControl(r) {
-			return -1
-		}
-		return r
-	}, s)
 }
 
 func highlight(s string, positions []int, base, match lipgloss.Style) string {

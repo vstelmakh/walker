@@ -84,25 +84,3 @@ func TestFirstKeyLabel(t *testing.T) {
 		}
 	}
 }
-
-func TestSanitizePaste(t *testing.T) {
-	tests := []struct {
-		name, in, want string
-	}{
-		{name: "plain", in: "car", want: "car"},
-		{name: "spaces stay", in: "my dir", want: "my dir"},
-		{name: "first line", in: "car\nbob", want: "car"},
-		{name: "windows newline", in: "car\r\nbob", want: "car"},
-		{name: "carriage return", in: "car\rbob", want: "car"},
-		{name: "leading newline", in: "\ncar", want: ""},
-		{name: "control characters", in: "c\ta\x1br\x00", want: "car"},
-		{name: "unicode", in: "тека", want: "тека"},
-	}
-	for _, test := range tests {
-		t.Run(test.name, func(t *testing.T) {
-			if got := sanitizePaste(test.in); got != test.want {
-				t.Errorf("sanitizePaste(%q) = %q, want %q", test.in, got, test.want)
-			}
-		})
-	}
-}
