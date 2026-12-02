@@ -4,6 +4,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/vstelmakh/walker/internal/config"
 )
 
 func TestStartDir(t *testing.T) {
@@ -33,5 +35,44 @@ func TestStartDir(t *testing.T) {
 				t.Errorf("startDir() = %q, want %q", got, test.want)
 			}
 		})
+	}
+}
+
+func TestNewNavigator(t *testing.T) {
+	home := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(home, "projects", "app"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	navigator, err := newNavigator("", config.Config{Globs: []string{"~/projects/*"}}, home)
+	if err != nil {
+		t.Fatalf("newNavigator() error: %v", err)
+	}
+	if !navigator.InJumpList() {
+		t.Error("InJumpList() = false, want true")
+	}
+	if got := navigator.Selected(); got != filepath.Join(home, "projects", "app") {
+		t.Errorf("Selected() = %q, want %q", got, filepath.Join(home, "projects", "app"))
+	}
+}
+
+func TestNewNavigatorWithoutGlobs(t *testing.T) {
+	dir := t.TempDir()
+
+	navigator, err := newNavigator(dir, config.Config{}, "")
+	if err != nil {
+		t.Fatalf("newNavigator() error: %v", err)
+	}
+	if navigator.InJumpList() {
+		t.Error("InJumpList() = true, want false")
+	}
+	if got := navigator.Dir(); got != dir {
+		t.Errorf("Dir() = %q, want %q", got, dir)
+	}
+}
+
+func TestNewNavigatorGlobError(t *testing.T) {
+	if _, err := newNavigator("", config.Config{Globs: []string{"~/**"}}, t.TempDir()); err == nil {
+		t.Fatal("newNavigator() error = nil, want error")
 	}
 }
