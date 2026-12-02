@@ -112,14 +112,23 @@ func escapeGlob(path string) string {
 	return b.String()
 }
 
-// Reports whether a part of the path starts with a dot when the same part of the pattern does not.
-// The pattern must be clean, so it has the same number of parts as the paths that match it.
+// Reports whether a part of the path starts with a dot that a wildcard of the pattern matched. A dot that the pattern
+// names, like ".config", `\.config` or "[.]config", does not count. The pattern must be clean, so it has the same
+// number of parts as the paths that match it.
 func matchesHidden(pattern, path string) bool {
 	patternParts := strings.Split(pattern, string(filepath.Separator))
 	for i, part := range strings.Split(path, string(filepath.Separator)) {
-		if i < len(patternParts) && strings.HasPrefix(part, ".") && !strings.HasPrefix(patternParts[i], ".") {
+		if i < len(patternParts) && strings.HasPrefix(part, ".") && matchesWithoutDot(patternParts[i], part) {
 			return true
 		}
 	}
 	return false
+}
+
+// Reports whether the pattern part still matches when the dot at the start of the part is replaced with a NUL
+// character. A wildcard matches the NUL too, but a dot that the pattern names does not. No path contains NUL, so the
+// result depends only on the pattern.
+func matchesWithoutDot(pattern, part string) bool {
+	matched, _ := filepath.Match(pattern, "\x00"+part[1:])
+	return matched
 }
