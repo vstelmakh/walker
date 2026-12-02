@@ -141,7 +141,7 @@ func (n *Navigator) Selected() string {
 // SetQuery filters the entries by the query. A non-empty query hides Current and moves the cursor to the best match.
 // An empty query shows all entries and keeps the cursor on the entry it was on.
 func (n *Navigator) SetQuery(query string) {
-	previous := n.focusedPath()
+	previous := n.Selected()
 	n.query = query
 	n.rebuildEntries()
 	n.cursor = 0
@@ -211,7 +211,7 @@ func (n *Navigator) ToggleHidden() error {
 	if err != nil {
 		return err
 	}
-	previous := n.focusedPath()
+	previous := n.Selected()
 	n.showHidden = !n.showHidden
 	n.names = names
 	n.paths = paths
@@ -281,13 +281,6 @@ func (n *Navigator) rebuildEntries() {
 // Reports whether entries start with Current, which is only when the query is empty and not in the jump list.
 func (n *Navigator) hasCurrent() bool {
 	return n.query == "" && !n.InJumpList()
-}
-
-func (n *Navigator) focusedPath() string {
-	if len(n.entries) == 0 {
-		return ""
-	}
-	return n.entries[n.cursor].path
 }
 
 func (n *Navigator) moveCursorTo(path string) {
