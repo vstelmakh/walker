@@ -36,11 +36,12 @@ func (Matcher) Match(query string, names []string) []nav.Match {
 	return matchLastParts(query, names)
 }
 
+// matchLastParts ignores the separators at the end of a name, so a root like "/" or `C:\` is its own last part.
 func matchLastParts(query string, names []string) []nav.Match {
 	starts := make([]int, len(names))
 	lastParts := make([]string, len(names))
 	for i, name := range names {
-		starts[i] = strings.LastIndexAny(name, separators) + 1
+		starts[i] = strings.LastIndexAny(strings.TrimRight(name, separators), separators) + 1
 		lastParts[i] = name[starts[i]:]
 	}
 

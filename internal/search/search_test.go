@@ -72,6 +72,9 @@ func TestMatcherMatchPaths(t *testing.T) {
 		{name: "trailing separator matches full path", query: "work/", paths: []string{"~/work/app", "~/home/app"}, want: []int{0}},
 		{name: "path without separator", query: "app", paths: []string{"app", "~/app"}, want: []int{0, 1}},
 		{name: "uppercase matches case", query: "App", paths: []string{"~/app", "~/App"}, want: []int{1}},
+		{name: "trailing separator", query: "app", paths: []string{"~/app/", "~/home/"}, want: []int{0}},
+		{name: "volume root", query: "c", paths: []string{"C:/", "D:/"}, want: []int{0}},
+		{name: "root", query: "/", paths: []string{"/", "~/app"}, want: []int{0, 1}},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -94,6 +97,7 @@ func TestMatcherMatchPathPositions(t *testing.T) {
 		{name: "last part", query: "ap", path: "~/work/app", want: []int{7, 8}},
 		{name: "byte offsets", query: "c", path: "~/é/c", want: []int{5}},
 		{name: "full path", query: "w/a", path: "~/work/app", want: []int{2, 6, 7}},
+		{name: "trailing separator", query: "ap", path: "~/work/app/", want: []int{7, 8}},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
