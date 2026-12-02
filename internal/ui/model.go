@@ -286,8 +286,9 @@ func (m *Model) list() []string {
 	return lines
 }
 
-// entry cuts a path that does not fit from the left, so its last part stays visible.
-// A name without a separator is cut from the right.
+// entry cuts a path that does not fit from the left, so its last part stays visible. When the last part alone does not
+// fit, it shows only the last part and cuts it from the right, so its start stays visible. That is where a match
+// usually is. A name without a separator is cut from the right.
 func (m *Model) entry(entry nav.Entry, selected bool) string {
 	theme := m.config.Theme
 	base, match := theme.Entry, theme.EntryMatch
@@ -305,9 +306,16 @@ func (m *Model) entry(entry nav.Entry, selected bool) string {
 		return m.listRow(text, selected)
 	}
 
-	rest := ansi.TruncateLeft(name, excess+ansi.StringWidth(theme.EllipsisSymbol), "")
+	ellipsis, ellipsisWidth := base.Render(theme.EllipsisSymbol), ansi.StringWidth(theme.EllipsisSymbol)
+	start := strings.LastIndexByte(name, filepath.Separator) + 1
+	if lastPart := name[start:]; ansi.StringWidth(lastPart)+ellipsisWidth > width {
+		text := highlight(lastPart, positionsFrom(entry.Matched, start), base, match)
+		return m.listRow(ellipsis+ansi.Truncate(text, max(0, width-ellipsisWidth), ellipsis), selected)
+	}
+
+	rest := ansi.TruncateLeft(name, excess+ellipsisWidth, "")
 	positions := positionsFrom(entry.Matched, len(name)-len(rest))
-	return m.listRow(base.Render(theme.EllipsisSymbol)+highlight(rest, positions, base, match), selected)
+	return m.listRow(ellipsis+highlight(rest, positions, base, match), selected)
 }
 
 // listRow starts a selected row with the marker and fills it to the full width.

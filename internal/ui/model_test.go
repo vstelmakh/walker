@@ -666,6 +666,20 @@ func TestViewJumpListCutsFromLeft(t *testing.T) {
 	}
 }
 
+func TestViewJumpListCutsLongLastPartFromRight(t *testing.T) {
+	model := newJumpListModel(t, fakeJumps{{Name: "~/p/url-highlight-domain-updater", Path: "/p/url-highlight-domain-updater"}})
+	theme := model.config.Theme
+	model.Update(tea.WindowSizeMsg{Width: 15, Height: testHeight})
+
+	send(model, typed("url")...)
+
+	assertView(t, model, "\n ▌…url-highlig…\n")
+	want := theme.Selected.Render("…") + theme.SelectedMatch.Render("url")
+	if content := model.View().Content; !strings.Contains(content, want) {
+		t.Errorf("View() does not contain the cut entry %q:\n%q", want, content)
+	}
+}
+
 func TestViewJumpListFitsNarrowWidth(t *testing.T) {
 	jumps := fakeJumps{{Name: "~/projects/walker", Path: "/projects/walker"}, {Name: "~/é/日本", Path: "/x/日本"}}
 	for width := 1; width <= 20; width++ {
