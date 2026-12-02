@@ -11,6 +11,9 @@ func TestAbbreviate(t *testing.T) {
 		{path: "/home/alicia", home: "/home/alice", want: "/home/alicia"},
 		{path: "/tmp", home: "/home/alice", want: "/tmp"},
 		{path: "/home/alice", home: "", want: "/home/alice"},
+		{path: "/home/alice/projects", home: "/home/alice/", want: "~/projects"},
+		{path: "/home/alice", home: "/home/alice/", want: "~"},
+		{path: "/tmp", home: "/", want: "~/tmp"},
 	}
 	for _, test := range tests {
 		if got := Abbreviate(test.path, test.home); got != test.want {

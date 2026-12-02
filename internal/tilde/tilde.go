@@ -8,14 +8,20 @@ import (
 )
 
 // Abbreviate shows the home directory and paths inside it with "~". An empty home disables it.
+// The home is cleaned first, so a home with a separator at the end works too.
 func Abbreviate(path, home string) string {
 	if home == "" {
 		return path
 	}
+	home = filepath.Clean(home)
 	if path == home {
 		return "~"
 	}
-	if rest, ok := strings.CutPrefix(path, home+string(filepath.Separator)); ok {
+	prefix := home
+	if !strings.HasSuffix(prefix, string(filepath.Separator)) {
+		prefix += string(filepath.Separator)
+	}
+	if rest, ok := strings.CutPrefix(path, prefix); ok {
 		return "~" + string(filepath.Separator) + rest
 	}
 	return path
