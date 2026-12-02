@@ -562,6 +562,105 @@ func TestViewCursor(t *testing.T) {
 	}
 }
 
+func TestJumpListConfirmOpens(t *testing.T) {
+	model := newJumpListModel(t, testJumps)
+
+	send(model, keyDown, keyEnter)
+
+	assertDir(t, model, "/work")
+}
+
+func TestJumpListSelectsOpenedJump(t *testing.T) {
+	model := newJumpListModel(t, testJumps)
+
+	cmd := send(model, keyEnter, keyEnter)
+
+	assertQuit(t, cmd)
+	if path, ok := model.Result(); !ok || path != "/home" {
+		t.Errorf("Result() = %q, %t, want %q, true", path, ok, "/home")
+	}
+}
+
+func TestJumpListBackReturnsToJumpList(t *testing.T) {
+	model := newJumpListModel(t, testJumps)
+	send(model, keyDown, keyRight)
+
+	send(model, keyLeft)
+
+	assertDir(t, model, "")
+	if got := model.navigator.Cursor(); got != 1 {
+		t.Errorf("Cursor() = %d, want 1", got)
+	}
+}
+
+func TestJumpListBackDoesNothing(t *testing.T) {
+	model := newJumpListModel(t, testJumps)
+	send(model, keyDown)
+
+	cmd := send(model, keyLeft, keyBack)
+
+	if cmd != nil {
+		t.Errorf("command = %v, want nil", cmd)
+	}
+	assertDir(t, model, "")
+	if got := model.navigator.Cursor(); got != 1 {
+		t.Errorf("Cursor() = %d, want 1", got)
+	}
+}
+
+func TestJumpListCancel(t *testing.T) {
+	model := newJumpListModel(t, testJumps)
+	send(model, typed("wo")...)
+
+	if cmd := send(model, keyEsc); cmd != nil {
+		t.Fatalf("command = %v, want nil", cmd)
+	}
+	assertQuery(t, model, "")
+
+	send(model, keyDown)
+	assertQuit(t, send(model, keyEsc))
+	assertCancelled(t, model)
+}
+
+func TestJumpListSearch(t *testing.T) {
+	model := newJumpListModel(t, testJumps)
+
+	send(model, typed("wo")...)
+	send(model, keyEnter)
+
+	assertDir(t, model, "/work")
+}
+
+func TestViewJumpList(t *testing.T) {
+	model := newJumpListModel(t, testJumps)
+
+	assertView(t, model, "  *\n : type to search\n")
+	assertView(t, model, "\n ▌~/home\n  ~/work\n")
+	assertView(t, model, " 2/2  ○ hidden")
+	assertView(t, model, "↵ open  esc cancel")
+
+	send(model, typed("h")...)
+	assertView(t, model, "↵ open  esc clear")
+}
+
+func TestViewJumpListEmpty(t *testing.T) {
+	model := newJumpListModel(t, fakeJumps{})
+	assertView(t, model, "no matching directories")
+
+	send(model, typed("x")...)
+	assertView(t, model, "no matches")
+}
+
+func TestViewJumpListOpened(t *testing.T) {
+	model := newJumpListModel(t, testJumps)
+	model.config.Home = "/home"
+
+	send(model, keyEnter)
+
+	assertView(t, model, " ▌~")
+	assertView(t, model, "↵ select  ← back  esc cancel")
+}
+
 func TestAdjustOffset(t *testing.T) {
 	tests := []struct {
 		name                          string
@@ -589,6 +688,25 @@ func newModel(t *testing.T, dir string) *Model {
 	navigator, err := nav.New(tree, search.Matcher{}, dir, false)
 	if err != nil {
 		t.Fatalf("nav.New() error: %v", err)
+	}
+	model := New(navigator, Config{Keys: DefaultKeyMap(), Theme: DefaultTheme()})
+	model.Update(tea.WindowSizeMsg{Width: testWidth, Height: testHeight})
+	return model
+}
+
+type fakeJumps []nav.Jump
+
+func (f fakeJumps) List(bool) ([]nav.Jump, error) {
+	return f, nil
+}
+
+var testJumps = fakeJumps{{Name: "~/home", Path: "/home"}, {Name: "~/work", Path: "/work"}}
+
+func newJumpListModel(t *testing.T, jumps fakeJumps) *Model {
+	t.Helper()
+	navigator, err := nav.NewJumpList(tree, jumps, search.Matcher{}, false)
+	if err != nil {
+		t.Fatalf("nav.NewJumpList() error: %v", err)
 	}
 	model := New(navigator, Config{Keys: DefaultKeyMap(), Theme: DefaultTheme()})
 	model.Update(tea.WindowSizeMsg{Width: testWidth, Height: testHeight})

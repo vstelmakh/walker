@@ -6,23 +6,6 @@ import (
 	"charm.land/lipgloss/v2"
 )
 
-func TestAbbreviateHome(t *testing.T) {
-	tests := []struct {
-		dir, home, want string
-	}{
-		{dir: "/home/alice", home: "/home/alice", want: "~"},
-		{dir: "/home/alice/projects", home: "/home/alice", want: "~/projects"},
-		{dir: "/home/alicia", home: "/home/alice", want: "/home/alicia"},
-		{dir: "/tmp", home: "/home/alice", want: "/tmp"},
-		{dir: "/home/alice", home: "", want: "/home/alice"},
-	}
-	for _, test := range tests {
-		if got := abbreviateHome(test.dir, test.home); got != test.want {
-			t.Errorf("abbreviateHome(%q, %q) = %q, want %q", test.dir, test.home, got, test.want)
-		}
-	}
-}
-
 func TestTruncateLeft(t *testing.T) {
 	tests := []struct {
 		s     string

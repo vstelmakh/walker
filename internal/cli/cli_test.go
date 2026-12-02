@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"reflect"
 	"strings"
 	"testing"
 
@@ -24,12 +25,15 @@ func TestParse(t *testing.T) {
 		{name: "short options combined", args: []string{"-vh"}, want: Options{Help: true, Version: true}},
 		{name: "option before directory", args: []string{"-v", "projects"}, want: Options{Version: true, Dir: "projects"}},
 		{name: "option after directory", args: []string{"projects", "-v"}, want: Options{Version: true, Dir: "projects"}},
+		{name: "glob", args: []string{"--glob", "~/*"}, want: Options{}},
 		{name: "directory after end of options", args: []string{"--", "-name"}, want: Options{Dir: "-name"}},
 		{name: "directory with path", args: []string{"./-name"}, want: Options{Dir: "./-name"}},
 		{name: "unknown option", args: []string{"--unknown"}, wantErr: "unknown flag: --unknown"},
 		{name: "unknown short option", args: []string{"-x"}, wantErr: "unknown shorthand flag: 'x' in -x"},
 		{name: "long option with single dash", args: []string{"-version"}, wantErr: "unknown shorthand flag"},
 		{name: "too many arguments", args: []string{"a", "b"}, wantErr: "usage: walker [options] [dir]"},
+		{name: "glob with directory", args: []string{"--glob", "~/*", "projects"}, wantErr: "a directory can't be used with --glob"},
+		{name: "glob without pattern", args: []string{"--glob"}, wantErr: "flag needs an argument: --glob"},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -87,6 +91,30 @@ func TestParseConfig(t *testing.T) {
 			args: []string{"--show-hidden", "--show-hidden=false"},
 			want: config.Config{ShowHidden: false},
 		},
+		{
+			name: "glob",
+			cfg:  config.Config{},
+			args: []string{"--glob", "~/projects/*"},
+			want: config.Config{Globs: []string{"~/projects/*"}},
+		},
+		{
+			name: "glob repeated keeps order and commas",
+			cfg:  config.Config{},
+			args: []string{"--glob", "~/b/*", "--glob=~/a/{x,y}"},
+			want: config.Config{Globs: []string{"~/b/*", "~/a/{x,y}"}},
+		},
+		{
+			name: "glob overrides config",
+			cfg:  config.Config{Globs: []string{"~/old/*"}},
+			args: []string{"--glob", "~/new/*"},
+			want: config.Config{Globs: []string{"~/new/*"}},
+		},
+		{
+			name: "no glob keeps config",
+			cfg:  config.Config{Globs: []string{"~/old/*"}},
+			args: nil,
+			want: config.Config{Globs: []string{"~/old/*"}},
+		},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -94,7 +122,7 @@ func TestParseConfig(t *testing.T) {
 			if err != nil {
 				t.Fatalf("Parse() error: %v", err)
 			}
-			if got != test.want {
+			if !reflect.DeepEqual(got, test.want) {
 				t.Errorf("Parse() config = %+v, want %+v", got, test.want)
 			}
 		})
@@ -131,7 +159,7 @@ func TestOptionsInfo(t *testing.T) {
 
 func TestHelpText(t *testing.T) {
 	got := helpText()
-	wants := []string{"Usage: walker [options] [dir]", "Options:", "-h, --help", "-v, --version", "    --show-hidden"}
+	wants := []string{"Usage: walker [options] [dir]", "Options:", "-h, --help", "-v, --version", "    --show-hidden", "    --glob pattern"}
 	for _, want := range wants {
 		if !strings.Contains(got, want) {
 			t.Errorf("helpText() = %q, want it to contain %q", got, want)

@@ -34,6 +34,9 @@ func Parse(args []string, cfg config.Config) (Options, config.Config, error) {
 	default:
 		return Options{}, config.Config{}, errors.New("usage: walker [options] [dir]")
 	}
+	if opts.Dir != "" && len(cfg.Globs) > 0 {
+		return Options{}, config.Config{}, errors.New("a directory can't be used with --glob, see: walker --help")
+	}
 	return opts, cfg, nil
 }
 
@@ -57,6 +60,7 @@ func newFlagSet(opts *Options, cfg *config.Config) *pflag.FlagSet {
 	set.BoolVarP(&opts.Help, "help", "h", false, "Show this help")
 	set.BoolVarP(&opts.Version, "version", "v", false, "Show the version")
 	set.BoolVar(&cfg.ShowHidden, "show-hidden", cfg.ShowHidden, "Show hidden directories")
+	set.StringArrayVar(&cfg.Globs, "glob", cfg.Globs, "Start in a jump list of the directories that match the `pattern`, repeat to add more")
 	return set
 }
 
@@ -68,6 +72,9 @@ Usage: walker [options] [dir]
 
 Starts in [dir], or in the current directory. Prints the selected directory,
 so it can be used like this: cd "$(walker)"
+
+With --glob, starts in a jump list of the matching directories instead.
+Quote the pattern, so the shell does not expand it: --glob '~/projects/*'
 
 See https://github.com/vstelmakh/walker for more details.
 

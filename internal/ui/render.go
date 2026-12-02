@@ -1,27 +1,12 @@
 package ui
 
 import (
-	"path/filepath"
 	"strings"
 	"unicode"
 
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 )
-
-// Shows the home directory and paths inside it with "~".
-func abbreviateHome(dir, home string) string {
-	if home == "" {
-		return dir
-	}
-	if dir == home {
-		return "~"
-	}
-	if rest, ok := strings.CutPrefix(dir, home+string(filepath.Separator)); ok {
-		return "~" + string(filepath.Separator) + rest
-	}
-	return dir
-}
 
 // Keeps the end of a string and starts it with the ellipsis when it cuts.
 func truncateLeft(s string, width int, ellipsis string) string {

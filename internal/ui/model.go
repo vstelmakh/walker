@@ -12,6 +12,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/vstelmakh/walker/internal/nav"
+	"github.com/vstelmakh/walker/internal/tilde"
 )
 
 const (
@@ -142,10 +143,13 @@ func (m *Model) confirmAction() confirmAction {
 }
 
 // Clears the query first, then moves the cursor to the current directory, then quits.
+// The jump list has no current directory, so it quits right after the query is clear.
 func (m *Model) cancelAction() cancelAction {
 	switch {
 	case m.navigator.Query() != "":
 		return cancelClear
+	case m.navigator.InJumpList():
+		return cancelQuit
 	case !m.navigator.AtCurrent():
 		return cancelTop
 	default:
@@ -194,10 +198,14 @@ func (m *Model) separator() string {
 
 // pathRow shows the current directory. The row stands for nav.Current, so it is selected when the cursor is on it.
 // Otherwise, it ends with the name of the selected entry as a preview of the target path.
+// In the jump list, it shows only the jump list symbol, because the entries are full paths and there is no nav.Current.
 func (m *Model) pathRow() string {
 	theme := m.config.Theme
+	if m.navigator.InJumpList() {
+		return m.listRow(theme.Path.Render(ansi.Truncate(theme.JumpListSymbol, m.rowWidth(), theme.EllipsisSymbol)), false)
+	}
 	selected := m.navigator.AtCurrent()
-	path := abbreviateHome(m.navigator.Dir(), m.config.Home)
+	path := tilde.Abbreviate(m.navigator.Dir(), m.config.Home)
 	preview := ""
 	if entries := m.navigator.Entries(); len(entries) > 0 && !selected {
 		preview = entries[m.navigator.Cursor()].Name
@@ -259,8 +267,11 @@ func (m *Model) list() []string {
 	var lines []string
 	if len(entries) == 0 {
 		text := theme.NoSubdirectoriesText
-		if m.navigator.Query() != "" {
+		switch {
+		case m.navigator.Query() != "":
 			text = theme.NoMatchesText
+		case m.navigator.InJumpList():
+			text = theme.NoJumpsText
 		}
 		text = ansi.Truncate(text, m.rowWidth(), theme.EllipsisSymbol)
 		lines = append(lines, m.listRow(theme.EmptyList.Render(text), false))
@@ -328,11 +339,15 @@ func (m *Model) hints() string {
 	for _, hint := range []struct {
 		keys   []string
 		action string
+		hidden bool
 	}{
 		{keys: keys.Confirm, action: theme.confirmHint(m.confirmAction())},
-		{keys: keys.Back, action: theme.HintBackText},
+		{keys: keys.Back, action: theme.HintBackText, hidden: m.navigator.InJumpList()},
 		{keys: keys.Cancel, action: theme.cancelHint(m.cancelAction())},
 	} {
+		if hint.hidden {
+			continue
+		}
 		if label := firstKeyLabel(hint.keys, theme.KeyLabels); label != "" {
 			hints = append(hints, label+" "+hint.action)
 		}

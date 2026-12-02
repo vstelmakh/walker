@@ -10,6 +10,10 @@ type Theme struct {
 	SelectHintText       string
 	NoMatchesText        string
 	NoSubdirectoriesText string
+	// JumpListSymbol goes in the path row of the jump list.
+	JumpListSymbol string
+	// NoJumpsText is shown when no directory matches the jump list patterns.
+	NoJumpsText string
 	// ErrorPrefix goes before the error message in the footer.
 	ErrorPrefix string
 	// HiddenText goes after the directory counter. The symbol before it says if the hidden directories are shown.
@@ -65,6 +69,8 @@ func DefaultTheme() Theme {
 		SelectHintText:       "select directory",
 		NoMatchesText:        "no matches",
 		NoSubdirectoriesText: "no subdirectories",
+		JumpListSymbol:       "*",
+		NoJumpsText:          "no matching directories",
 		ErrorPrefix:          "error: ",
 		HiddenText:           "hidden",
 		HiddenOnSymbol:       "●",
