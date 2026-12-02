@@ -47,6 +47,9 @@ func (g GlobLister) List(showHidden bool) ([]nav.Jump, error) {
 }
 
 func (g GlobLister) glob(pattern string, showHidden bool) ([]string, error) {
+	if pattern == "" {
+		return nil, errors.New("empty pattern")
+	}
 	if strings.Contains(pattern, "**") {
 		return nil, errors.New("** is not supported")
 	}

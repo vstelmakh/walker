@@ -111,6 +111,7 @@ func TestGlobListerListError(t *testing.T) {
 		home    string
 		wantErr string
 	}{
+		{name: "empty pattern", pattern: "", home: "/home/alice", wantErr: `glob "": empty pattern`},
 		{name: "recursive wildcard", pattern: "~/project/**", home: "/home/alice", wantErr: `glob "~/project/**": ** is not supported`},
 		{name: "bad pattern", pattern: "/project/[", home: "/home/alice", wantErr: `glob "/project/[": syntax error in pattern`},
 		{name: "home without home directory", pattern: "~/project/*", home: "", wantErr: `glob "~/project/*": no home directory`},
