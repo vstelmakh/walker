@@ -1,6 +1,7 @@
 package dirs
 
 import (
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -101,6 +102,64 @@ func TestGlobListerListRelativePattern(t *testing.T) {
 	want := []nav.Jump{{Name: filepath.Join(wd, "app"), Path: filepath.Join(wd, "app")}}
 	if !slices.Equal(got, want) {
 		t.Errorf("List() = %+v, want %+v", got, want)
+	}
+}
+
+func TestGlobListerListEscapesHome(t *testing.T) {
+	root := t.TempDir()
+	for _, name := range []string{"home [1]", "h*me", "hxme", `h\me`} {
+		mustMkdirAll(t, filepath.Join(root, name, "projects", "app"))
+	}
+
+	for _, home := range []string{filepath.Join(root, "home [1]"), filepath.Join(root, "h*me"), filepath.Join(root, `h\me`)} {
+		t.Run(filepath.Base(home), func(t *testing.T) {
+			got, err := GlobLister{Patterns: []string{"~/projects/*"}, Home: home}.List(false)
+			if err != nil {
+				t.Fatalf("List() error: %v", err)
+			}
+			want := []nav.Jump{{Name: "~/projects/app", Path: filepath.Join(home, "projects", "app")}}
+			if !slices.Equal(got, want) {
+				t.Errorf("List() = %+v, want %+v", got, want)
+			}
+		})
+	}
+}
+
+func TestGlobListerListEscapesCurrentDirectory(t *testing.T) {
+	for _, name := range []string{"projects [old]", "a[b"} {
+		t.Run(name, func(t *testing.T) {
+			t.Chdir(t.TempDir())
+			mustMkdirAll(t, filepath.Join(name, "app"))
+			t.Chdir(name)
+			wd, err := os.Getwd()
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			got, err := GlobLister{Patterns: []string{"*"}}.List(false)
+			if err != nil {
+				t.Fatalf("List() error: %v", err)
+			}
+			want := []nav.Jump{{Name: filepath.Join(wd, "app"), Path: filepath.Join(wd, "app")}}
+			if !slices.Equal(got, want) {
+				t.Errorf("List() = %+v, want %+v", got, want)
+			}
+		})
+	}
+}
+
+func TestEscapeGlob(t *testing.T) {
+	tests := []struct {
+		path, want string
+	}{
+		{path: "/home/alice", want: "/home/alice"},
+		{path: "/a*b?c[d]", want: "/a[*]b[?]c[[]d]"},
+		{path: `/a\b`, want: `/a\\b`},
+	}
+	for _, test := range tests {
+		if got := escapeGlob(test.path); got != test.want {
+			t.Errorf("escapeGlob(%q) = %q, want %q", test.path, got, test.want)
+		}
 	}
 }
 

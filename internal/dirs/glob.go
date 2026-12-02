@@ -53,12 +53,7 @@ func (g GlobLister) glob(pattern string, showHidden bool) ([]string, error) {
 	if strings.Contains(pattern, "**") {
 		return nil, errors.New("** is not supported")
 	}
-	expanded, err := tilde.Expand(pattern, g.Home)
-	if err != nil {
-		return nil, err
-	}
-	// Abs also cleans the pattern, so it has the same parts as the paths that match it.
-	absolute, err := filepath.Abs(expanded)
+	absolute, err := g.absolute(pattern)
 	if err != nil {
 		return nil, err
 	}
@@ -78,6 +73,43 @@ func (g GlobLister) glob(pattern string, showHidden bool) ([]string, error) {
 		paths = append(paths, match)
 	}
 	return paths, nil
+}
+
+// absolute returns the pattern as an absolute and clean pattern, so it has the same parts as the paths that match it.
+// The home directory and the current directory that it adds are escaped, so the glob characters in their names match
+// only themselves.
+func (g GlobLister) absolute(pattern string) (string, error) {
+	expanded, err := tilde.Expand(pattern, escapeGlob(g.Home))
+	if err != nil {
+		return "", err
+	}
+	// On Windows, a path like "C:dir" or "\dir" is not absolute either. Abs adds only the volume name to it.
+	if !filepath.IsAbs(expanded) && filepath.VolumeName(expanded) == "" &&
+		!strings.HasPrefix(expanded, string(filepath.Separator)) {
+		wd, err := os.Getwd()
+		if err != nil {
+			return "", err
+		}
+		expanded = escapeGlob(wd) + string(filepath.Separator) + expanded
+	}
+	return filepath.Abs(expanded)
+}
+
+// escapeGlob makes a path match only itself in a glob pattern. It puts "*", "?" and "[" in a character class, which
+// works on every OS. A backslash is a separator on Windows, so it is escaped only on the other systems.
+func escapeGlob(path string) string {
+	var b strings.Builder
+	for _, r := range path {
+		switch {
+		case r == '*' || r == '?' || r == '[':
+			b.WriteString("[" + string(r) + "]")
+		case r == '\\' && filepath.Separator != '\\':
+			b.WriteString(`\\`)
+		default:
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
 }
 
 // Reports whether a part of the path starts with a dot when the same part of the pattern does not.
