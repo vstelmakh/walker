@@ -93,7 +93,7 @@ function lk
 end
 ```
 
-### Jump List (Optional)
+### Jump List (optional)
 
 A jump list lets you search across a set of directories, for example all your projects, and jump to one of them.
 Walker builds it from glob patterns, so a new project shows up without a change to the function. See
@@ -105,14 +105,21 @@ Bash and Zsh:
 ```bash
 function lkj {
   local dir
-  dir="$(walker --glob '~/projects/*' --glob '~/clients/*/*' "$@")" && cd "$dir"
+  local args=(
+    --glob '~/projects/*'
+    --glob '~/clients/*/*'
+  )
+  dir="$(walker "${args[@]}" "$@")" && cd "$dir"
 }
 ```
 
 Fish:
 ```fish
 function lkj
-  set -l dir (walker --glob '~/projects/*' --glob '~/clients/*/*' $argv); and cd $dir
+  set -l args \
+    --glob '~/projects/*' \
+    --glob '~/clients/*/*'
+  set -l dir (walker $args $argv); and cd $dir
 end
 ```
 
@@ -239,8 +246,8 @@ end
    sudo rm /usr/local/bin/walker
    ```
    If you installed it elsewhere, `which walker` shows where it is.
-2. Delete the `lk` function from your shell config. These are the lines you added in [Setup](#setup). Then restart the
-   shell.
+2. Delete the `lk` function from your shell config, and the `lkj` function if you added it. These are the lines you
+   added in [Setup](#setup). Then restart the shell.
 
 ## Contributing
 
