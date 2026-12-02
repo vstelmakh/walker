@@ -194,7 +194,7 @@ func (n *Navigator) Back() error {
 	if n.InJumpList() {
 		return nil
 	}
-	if n.jumps != nil && n.dir == n.origin {
+	if n.origin != "" && n.dir == n.origin {
 		return n.load("", n.origin)
 	}
 	parent := filepath.Dir(n.dir)
