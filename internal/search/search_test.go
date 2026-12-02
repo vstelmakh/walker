@@ -57,6 +57,57 @@ func TestMatcherMatchPositions(t *testing.T) {
 	}
 }
 
+func TestMatcherMatchPaths(t *testing.T) {
+	paths := []string{"~/Development/url-highlight", "~/Development/psr-test-logger", "~/Development/url-highlight-domain-updater"}
+	tests := []struct {
+		name  string
+		query string
+		paths []string
+		want  []int
+	}{
+		{name: "empty query matches all", query: "", paths: paths, want: []int{0, 1, 2}},
+		{name: "common start is ignored", query: "log", paths: paths, want: []int{1}},
+		{name: "last part only", query: "dev", paths: paths, want: []int{}},
+		{name: "separator matches full path", query: "dev/url", paths: paths, want: []int{0, 2}},
+		{name: "trailing separator matches full path", query: "work/", paths: []string{"~/work/app", "~/home/app"}, want: []int{0}},
+		{name: "path without separator", query: "app", paths: []string{"app", "~/app"}, want: []int{0, 1}},
+		{name: "uppercase matches case", query: "App", paths: []string{"~/app", "~/App"}, want: []int{1}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			got := indexes(Matcher{}.Match(test.query, test.paths))
+			if !slices.Equal(got, test.want) {
+				t.Errorf("Match(%q, %q) indexes = %v, want %v", test.query, test.paths, got, test.want)
+			}
+		})
+	}
+}
+
+func TestMatcherMatchPathPositions(t *testing.T) {
+	tests := []struct {
+		name  string
+		query string
+		path  string
+		want  []int
+	}{
+		{name: "empty query", query: "", path: "~/work/app", want: nil},
+		{name: "last part", query: "ap", path: "~/work/app", want: []int{7, 8}},
+		{name: "byte offsets", query: "c", path: "~/é/c", want: []int{5}},
+		{name: "full path", query: "w/a", path: "~/work/app", want: []int{2, 6, 7}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			matches := Matcher{}.Match(test.query, []string{test.path})
+			if len(matches) != 1 {
+				t.Fatalf("Match(%q, %q) = %v, want one match", test.query, test.path, matches)
+			}
+			if got := matches[0].Positions; !slices.Equal(got, test.want) {
+				t.Errorf("Match(%q, %q) positions = %v, want %v", test.query, test.path, got, test.want)
+			}
+		})
+	}
+}
+
 func TestExactSubsequencePositions(t *testing.T) {
 	tests := []struct {
 		query, name string
