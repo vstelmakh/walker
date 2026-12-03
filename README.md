@@ -2,15 +2,15 @@
 
 [![Build and Test](https://github.com/vstelmakh/walker/actions/workflows/build-and-test.yml/badge.svg)](https://github.com/vstelmakh/walker/actions/workflows/build-and-test.yml)
 
-**Walker** – a terminal directory navigator. Browse your folders, search them as you type and jump to the one you
-need. A fast and easy-to-use `cd` and `ls` replacement, shipped as a single small binary.
+**Walker** is a terminal directory navigator. Browse your directories, search as you type and jump to the one you need.
+It is a fast and simple replacement for `cd` and `ls`, shipped as a single small binary.
 
 <img alt="Walker interface example" src="resources/example.png" width="638">
 
 ## Installation
 
-Install the latest release with the installation script. It picks the binary for your OS and architecture, verifies its
-checksum and puts it in `/usr/local/bin`:
+Install the latest release with the installation script. It picks the binary for your OS and architecture, verifies the
+checksum and puts the binary in `/usr/local/bin`:
 ```bash
 curl -fsSL https://raw.githubusercontent.com/vstelmakh/walker/main/install.sh | bash
 ```
@@ -18,12 +18,12 @@ curl -fsSL https://raw.githubusercontent.com/vstelmakh/walker/main/install.sh | 
 Then add the shell function from [Setup](#setup). Without it, walker only prints the path and can't change directory.
 
 > [!TIP]
-> To update, run the installation command again. It replaces the installed binary.
+> To update, run the same command again.
 
 <details>
 <summary>Specific Version or Directory</summary>
 
-To install a specific version or to use another directory:
+To install a specific version or to another directory:
 ```bash
 curl -fsSL https://raw.githubusercontent.com/vstelmakh/walker/main/install.sh | INSTALL_DIR=~/.local/bin bash -s -- 1.2.3
 ```
@@ -38,27 +38,27 @@ curl -fsSL https://raw.githubusercontent.com/vstelmakh/walker/main/install.sh | 
    - [macOS Intel](https://github.com/vstelmakh/walker/releases/latest/download/walker-macos-amd64)
    - [Linux x86-64](https://github.com/vstelmakh/walker/releases/latest/download/walker-linux-amd64)
    - [Linux ARM64](https://github.com/vstelmakh/walker/releases/latest/download/walker-linux-arm64)
-2. Optionally, verify the download. Get [SHA256SUMS](https://github.com/vstelmakh/walker/releases/latest/download/SHA256SUMS)
-   from the same release, put it next to the binary and run:
+2. Optional: verify the download. Put [SHA256SUMS](https://github.com/vstelmakh/walker/releases/latest/download/SHA256SUMS)
+   from the same release next to the binary and run:
    ```bash
    shasum -a 256 --check --ignore-missing SHA256SUMS
    ```
-   It prints `OK` after the file name when the binary is intact.
+   It prints `OK` after the file name if the binary is intact.
 3. Rename the binary to `walker`, make it executable and move it to a directory in your `PATH`:
    ```bash
    chmod +x walker
    sudo mv walker /usr/local/bin/walker
    ```
 
-> **Note:** macOS may block a binary downloaded in a browser because it is not signed. Remove the quarantine flag to
-> allow it: `xattr -d com.apple.quarantine /usr/local/bin/walker`.
+> **Note:** macOS can block an unsigned binary downloaded in a browser. To allow it, remove the quarantine flag:
+> `xattr -d com.apple.quarantine /usr/local/bin/walker`.
 
 </details>
 
 <details>
 <summary>Build from Source</summary>
 
-Build and install it with [Go](https://go.dev/):
+Build and install with [Go](https://go.dev/):
 ```bash
 go install github.com/vstelmakh/walker@latest
 ```
@@ -72,7 +72,7 @@ A program can't change the directory of your shell. Walker prints the path, and 
 Add the function to your shell config.
 
 > [!TIP]
-> The examples name the function `lk`, but you can use any name you like. It is the command you type to start walker.
+> The examples name the function `lk`. You can use any name. It is the command that starts walker.
 
 ### Bash and Zsh
 
@@ -95,9 +95,8 @@ end
 
 ### Jump List (optional)
 
-A jump list lets you search across a set of directories, for example all your projects, and jump to one of them.
-Walker builds it from glob patterns, so a new project shows up without a change to the function. See
-[Jump List](#jump-list) for how to use it.
+A jump list lets you search a set of directories, such as all your projects, and jump to one. Walker builds it from
+glob patterns, so new projects show up without a change to the function. See [Jump List](#jump-list) for usage.
 
 Add a second function with your patterns. The examples name it `lkj`, for "walk jump".
 
@@ -124,26 +123,27 @@ end
 ```
 
 Each pattern adds the directories it matches:
-- `~/projects/*` adds each directory directly in `~/projects`, like `~/projects/walker`.
-- `~/clients/*/*` adds the directories two levels down, like `~/clients/acme/api`, but not `~/clients/acme` itself.
-  To list both levels, add both patterns: `--glob '~/clients/*' --glob '~/clients/*/*'`.
+- `~/projects/*` adds each directory in `~/projects`, like `~/projects/walker`.
+- `~/clients/*/*` adds directories two levels down, like `~/clients/acme/api`. It does not add `~/clients/acme`.
+  To add both levels, use both patterns: `--glob '~/clients/*' --glob '~/clients/*/*'`.
 
 <details>
 <summary>Pattern Rules</summary>
 
-- Quote each pattern, so the shell does not expand it. Walker expands `~` to the home directory itself.
-- A pattern uses the [Go glob syntax](https://pkg.go.dev/path/filepath#Match): `*`, `?` and `[...]`. A relative
-  pattern starts in the current directory. `**` is not supported, because a recursive search can take very long.
+- Quote each pattern so the shell does not expand it. Walker expands `~` itself.
+- Patterns use the [Go glob syntax](https://pkg.go.dev/path/filepath#Match): `*`, `?` and `[...]`. Recursive `**` is
+  not supported.
+- A relative pattern starts in the current directory.
 - A pattern without wildcards adds one directory, for example `~/notes`.
-- Only directories are listed, together with symbolic links to directories. Hidden directories are listed with
-  `--show-hidden`, or when the pattern names them, for example `~/.config/*`.
-- `--glob` can't be used together with a directory argument.
+- Only directories and symbolic links to directories are listed.
+- Hidden directories are listed with `--show-hidden`, or when the pattern names them, for example `~/.config/*`.
+- `--glob` can't be used with a directory argument.
 
 </details>
 
 ### Reload the Shell
 
-Restart the shell, or reload it as shown below, for the function to become available.
+Restart or reload the shell to make the function available.
 
 <details>
 <summary>Reload without Restarting</summary>
@@ -167,7 +167,7 @@ source ~/.config/fish/config.fish
 
 ## Usage
 
-Run `lk` to start in the current directory or pass a directory to start there:
+Run `lk` to start in the current directory. Pass a directory to start there:
 ```bash
 lk
 lk ~/projects
@@ -180,34 +180,32 @@ The first row is the current directory. Below it are its subdirectories. To chan
 2. Repeat until you are in the directory you want.
 3. Move to the first row and press `Enter`. Your shell changes to that directory.
 
-Start typing at any time to filter the list. The search is fuzzy and looks at the names in the current directory, so
-`dwn` finds `Downloads`. A lowercase query ignores case, a query with an uppercase letter matches the case exactly. The
-best match is selected first.
+Type at any time to filter the list. The search is fuzzy, so `dwn` finds `Downloads`. A lowercase query ignores case.
+A query with an uppercase letter is case-sensitive. The best match is selected first.
 
 ### Key Bindings
 
-| Key         | Action                                                                                           |
-|-------------|--------------------------------------------------------------------------------------------------|
-| `Up` `Down` | Move the selection.                                                                              |
-| `Right`     | Open the directory under the selection.                                                          |
-| `Left`      | Go to the parent directory.                                                                      |
-| `Enter`     | Open the directory under the selection. On the first row, select the current directory and exit. |
-| `Backspace` | Delete the last search character. With an empty search, go to the first row, then back.          |
-| `Esc`       | Clear the search, then move to the first row, then exit without changing directory.              |
-| `Ctrl+H`    | Show or hide hidden directories (the ones starting with `.`).                                    |
-| `Ctrl+C`    | Exit without changing directory.                                                                 |
-| Any text    | Search. Pasted text is added to the search too.                                                  |
+| Key         | Action                                                                                    |
+|-------------|-------------------------------------------------------------------------------------------|
+| `Up` `Down` | Move the selection.                                                                       |
+| `Right`     | Open the selected directory.                                                              |
+| `Left`      | Go to the parent directory.                                                               |
+| `Enter`     | Open the selected directory. On the first row, choose the current directory and exit.     |
+| `Backspace` | Delete the last search character. With an empty search, go to the first row, then up.     |
+| `Esc`       | Clear the search, then go to the first row, then exit without changing directory.         |
+| `Ctrl+H`    | Show or hide hidden directories (starting with `.`).                                      |
+| `Ctrl+C`    | Exit without changing directory.                                                          |
+| Any text    | Search. Pasted text works too.                                                            |
 
 ### Jump List
 
-To use the jump list, add the `lkj` function first, see [Jump List (Optional)](#jump-list-optional).
+First add the `lkj` function. See [Jump List (Optional)](#jump-list-optional).
 
-Run `lkj` to start in the jump list. It shows the full paths of the matching directories. The search looks only at the
-last directory in each path, so `log` finds `~/projects/logger`. Add a `/` to the search to look at the full path, for
-example `acme/api`.
+Run `lkj` to open the jump list. It shows the full path of each directory. The search matches only the last part of
+each path, so `log` finds `~/projects/logger`. To match the full path, add a `/` to the search, for example `acme/api`.
 
-Press `Enter` or `Right` to open a directory. From there, walker works as usual. Go back with `Left` from the opened
-directory to return to the jump list. In the jump list, `Esc` clears the search and then exits.
+Press `Enter` or `Right` to open a directory. From there, walker works as usual. Press `Left` in the opened directory to
+return to the jump list. In the jump list, `Esc` clears the search, then exits.
 
 ## Configuration
 
@@ -231,13 +229,13 @@ end
 
 ### Options
 
-| Option             | Description                                                                                 |
-|--------------------|---------------------------------------------------------------------------------------------|
-| `--show-hidden`    | Show hidden directories (the ones starting with `.`).                                       |
-| `--glob <pattern>` | Start in the [jump list](#jump-list) of the directories that match the pattern. Repeatable. |
+| Option             | Description                                                             |
+|--------------------|-------------------------------------------------------------------------|
+| `--show-hidden`    | Show hidden directories (starting with `.`).                            |
+| `--glob <pattern>` | Start in a [jump list](#jump-list) of matching directories. Repeatable. |
 
 > [!TIP]
-> Run `walker --help` to see all available configuration options.
+> Run `walker --help` to see all options.
 
 ## Uninstall
 
@@ -246,8 +244,7 @@ end
    sudo rm /usr/local/bin/walker
    ```
    If you installed it elsewhere, `which walker` shows where it is.
-2. Delete the `lk` function from your shell config, and the `lkj` function if you added it. These are the lines you
-   added in [Setup](#setup). Then restart the shell.
+2. Remove the `lk` function from your shell config, and `lkj` if you added it. Then restart the shell.
 
 ## Contributing
 
