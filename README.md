@@ -7,6 +7,14 @@ It is a fast and simple replacement for `cd` and `ls`, shipped as a single small
 
 <img alt="Walker interface example" src="resources/example.png" width="638">
 
+## Why Walker
+
+- **See where you go.** Walker shows the directories as you move, so you don't need to remember paths.
+- **Get there in a few keys.** Fuzzy search on each level takes you deep into a tree fast.
+- **Jump to any project.** A [jump list](#jump-list) keeps your projects one command away. New projects show up
+  automatically.
+- **Nothing to maintain.** One small binary with no dependencies. No background process and no cache.
+
 ## Installation
 
 Install the latest release with the installation script. It picks the binary for your OS and architecture, verifies the
