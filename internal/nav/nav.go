@@ -69,7 +69,7 @@ type Navigator struct {
 // showHidden is the start value, ToggleHidden changes it.
 func New(lister Lister, matcher Matcher, dir string, showHidden bool) (*Navigator, error) {
 	navigator := &Navigator{lister: lister, matcher: matcher, showHidden: showHidden}
-	if err := navigator.load(dir, ""); err != nil {
+	if err := navigator.loadDir(dir, ""); err != nil {
 		return nil, err
 	}
 	return navigator, nil
@@ -80,7 +80,7 @@ func New(lister Lister, matcher Matcher, dir string, showHidden bool) (*Navigato
 // showHidden is the start value, ToggleHidden changes it.
 func NewJumpList(lister Lister, jumps JumpLister, matcher Matcher, showHidden bool) (*Navigator, error) {
 	navigator := &Navigator{lister: lister, jumps: jumps, matcher: matcher, showHidden: showHidden}
-	if err := navigator.load("", ""); err != nil {
+	if err := navigator.loadJumpList(""); err != nil {
 		return nil, err
 	}
 	return navigator, nil
@@ -173,7 +173,7 @@ func (n *Navigator) Open() error {
 	}
 	fromJumpList := n.InJumpList()
 	target := n.entries[n.cursor].path
-	if err := n.load(target, ""); err != nil {
+	if err := n.loadDir(target, ""); err != nil {
 		return err
 	}
 	if fromJumpList {
@@ -190,19 +190,19 @@ func (n *Navigator) Back() error {
 		return nil
 	}
 	if n.origin != "" && n.dir == n.origin {
-		return n.load("", n.origin)
+		return n.loadJumpList(n.origin)
 	}
 	parent := filepath.Dir(n.dir)
 	if parent == n.dir {
 		return nil
 	}
-	return n.load(parent, n.dir)
+	return n.loadDir(parent, n.dir)
 }
 
 // ToggleHidden shows or hides the hidden directories and keeps the query.
 // The cursor stays on the entry it was on. When that entry is not in the list anymore, it moves to the first row.
 func (n *Navigator) ToggleHidden() error {
-	items, err := n.list(n.dir, !n.showHidden)
+	items, err := n.list(!n.showHidden)
 	if err != nil {
 		return err
 	}
@@ -214,34 +214,57 @@ func (n *Navigator) ToggleHidden() error {
 	return nil
 }
 
-// load moves to dir, or to the jump list when dir is empty, and puts the cursor on the entry with the cursorOn path.
-func (n *Navigator) load(dir, cursorOn string) error {
-	items, err := n.list(dir, n.showHidden)
+// loadDir moves to dir and puts the cursor on the entry with the cursorOn path.
+func (n *Navigator) loadDir(dir, cursorOn string) error {
+	items, err := n.listDir(dir, n.showHidden)
 	if err != nil {
 		return err
 	}
 	n.dir = dir
+	n.show(items, cursorOn)
+	return nil
+}
+
+// loadJumpList moves to the jump list and puts the cursor on the entry with the cursorOn path.
+func (n *Navigator) loadJumpList(cursorOn string) error {
+	items, err := n.listJumps(n.showHidden)
+	if err != nil {
+		return err
+	}
+	n.dir = ""
+	n.show(items, cursorOn)
+	return nil
+}
+
+// show replaces the items, clears the query and puts the cursor on the entry with the cursorOn path.
+func (n *Navigator) show(items []Entry, cursorOn string) {
 	n.items = items
 	n.query = ""
 	n.rebuildEntries()
 	n.moveCursorTo(cursorOn)
-	return nil
 }
 
 // list returns the entries of dir, or of the jump list when dir is empty.
-func (n *Navigator) list(dir string, showHidden bool) ([]Entry, error) {
-	if dir == "" {
-		jumps, err := n.jumps.List(showHidden)
-		if err != nil {
-			return nil, err
-		}
-		items := make([]Entry, len(jumps))
-		for i, jump := range jumps {
-			items[i] = Entry{Name: jump.Name, path: jump.Path}
-		}
-		return items, nil
+func (n *Navigator) list(showHidden bool) ([]Entry, error) {
+	if n.InJumpList() {
+		return n.listJumps(showHidden)
 	}
+	return n.listDir(n.dir, showHidden)
+}
 
+func (n *Navigator) listJumps(showHidden bool) ([]Entry, error) {
+	jumps, err := n.jumps.List(showHidden)
+	if err != nil {
+		return nil, err
+	}
+	items := make([]Entry, len(jumps))
+	for i, jump := range jumps {
+		items[i] = Entry{Name: jump.Name, path: jump.Path}
+	}
+	return items, nil
+}
+
+func (n *Navigator) listDir(dir string, showHidden bool) ([]Entry, error) {
 	names, err := n.lister.List(dir, showHidden)
 	if err != nil {
 		return nil, err
