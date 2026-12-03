@@ -7,12 +7,12 @@ type KeyMap struct {
 	Down []string
 	Open []string
 	Back []string
-	// Confirm opens the directory under the cursor, or selects the current directory when the cursor is on nav.Current.
+	// Confirm opens the directory under the cursor, or selects the current directory when the cursor is on it.
 	Confirm []string
 	// Erase deletes the last character of the query. With an empty query, a key that is also in Back moves the cursor
-	// to nav.Current first, and then goes back. A key that is not in Back does nothing.
+	// to the current directory first, and then goes back. A key that is not in Back does nothing.
 	Erase []string
-	// Cancel clears the query, then moves the cursor to nav.Current, then exits without a result.
+	// Cancel clears the query, then moves the cursor to the current directory, then exits without a result.
 	Cancel []string
 	// ToggleHidden shows or hides the hidden directories.
 	ToggleHidden []string

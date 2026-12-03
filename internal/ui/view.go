@@ -46,9 +46,9 @@ func (m *Model) separator() string {
 	return leftPadding + theme.Separator.Render(strings.Repeat(theme.SeparatorSymbol, m.contentWidth()))
 }
 
-// pathRow shows the current directory. The row stands for nav.Current, so it is selected when the cursor is on it.
+// pathRow shows the current directory. The row stands for the current directory, so it is selected when the cursor is on it.
 // Otherwise, it ends with the name of the selected entry as a preview of the target path.
-// In the jump list, it shows only the jump list symbol, because the entries are full paths and there is no nav.Current.
+// In the jump list, it shows only the jump list symbol, because the entries are full paths and there is no current directory.
 func (m *Model) pathRow() string {
 	theme := m.config.Theme
 	if m.navigator.InJumpList() {

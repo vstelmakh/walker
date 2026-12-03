@@ -7,9 +7,9 @@ import (
 	"slices"
 )
 
-// Current is the entry that stands for the current directory. The cursor can be on it only when the query is empty.
-// The jump list has no Current.
-const Current = "."
+// currentCursor is the cursor on the current directory, which comes before the entries. The cursor can be on it only
+// when the query is empty. The jump list has no current directory.
+const currentCursor = -1
 
 // Lister lists the names of the subdirectories in a directory. Hidden ones are included only when showHidden is true.
 type Lister interface {
@@ -62,7 +62,8 @@ type Navigator struct {
 	paths   []string
 	query   string
 	entries []Entry
-	cursor  int
+	// cursor is the index of the entry under the cursor, or currentCursor.
+	cursor int
 }
 
 // Creates a navigator that starts in dir, which must be an absolute and clean path.
@@ -103,13 +104,10 @@ func (n *Navigator) ShowHidden() bool {
 	return n.showHidden
 }
 
-// Entries are the subdirectory names, or the jump list names, without Current.
+// Entries are the subdirectory names, or the jump list names.
 // When the query is not empty, they are only the names that match it, best match first, and can be empty.
 // The caller must not change the slice.
 func (n *Navigator) Entries() []Entry {
-	if n.hasCurrent() {
-		return n.entries[1:]
-	}
 	return n.entries
 }
 
@@ -117,41 +115,39 @@ func (n *Navigator) Count() (matched, total int) {
 	return len(n.Entries()), len(n.names)
 }
 
-// Cursor is the index of the entry under the cursor in Entries. It is -1 when the cursor is on Current.
+// Cursor is the index of the entry under the cursor in Entries. It is -1 when the cursor is on the current directory.
 func (n *Navigator) Cursor() int {
-	if n.hasCurrent() {
-		return n.cursor - 1
-	}
 	return n.cursor
 }
 
 func (n *Navigator) AtCurrent() bool {
-	return n.hasCurrent() && n.cursor == 0
+	return n.cursor == currentCursor
 }
 
-// Selected returns the full path of the entry under the cursor. When there are no entries, it returns the current
-// directory, which is empty in the jump list.
+// Selected returns the full path of the entry under the cursor. When the cursor is on the current directory or there
+// are no entries, it returns the current directory, which is empty in the jump list.
 func (n *Navigator) Selected() string {
-	if len(n.entries) == 0 {
+	if n.AtCurrent() || len(n.entries) == 0 {
 		return n.dir
 	}
 	return n.entries[n.cursor].path
 }
 
-// SetQuery filters the entries by the query. A non-empty query hides Current and moves the cursor to the best match.
-// An empty query shows all entries and keeps the cursor on the entry it was on.
+// SetQuery filters the entries by the query. A non-empty query moves the cursor to the best match, so the cursor
+// leaves the current directory. An empty query shows all entries and keeps the cursor on the entry it was on.
 func (n *Navigator) SetQuery(query string) {
 	previous := n.Selected()
 	n.query = query
 	n.rebuildEntries()
-	n.cursor = 0
 	if query == "" {
 		n.moveCursorTo(previous)
+	} else {
+		n.cursor = 0
 	}
 }
 
 func (n *Navigator) MoveUp() {
-	if n.cursor > 0 {
+	if n.cursor > n.firstCursor() {
 		n.cursor--
 	}
 }
@@ -162,16 +158,16 @@ func (n *Navigator) MoveDown() {
 	}
 }
 
-// MoveToCurrent moves the cursor to Current. It does nothing when the query is not empty, because Current is hidden,
-// and in the jump list, which has no Current.
+// MoveToCurrent moves the cursor to the current directory. It does nothing when the query is not empty, and in the
+// jump list, which has no current directory.
 func (n *Navigator) MoveToCurrent() {
 	if n.hasCurrent() {
-		n.cursor = 0
+		n.cursor = currentCursor
 	}
 }
 
 // Open moves into the entry under the cursor and clears the query.
-// It does nothing when the cursor is on Current or there are no entries.
+// It does nothing when the cursor is on the current directory or there are no entries.
 func (n *Navigator) Open() error {
 	if len(n.entries) == 0 || n.AtCurrent() {
 		return nil
@@ -263,11 +259,10 @@ func (n *Navigator) list(dir string, showHidden bool) (names, paths []string, er
 }
 
 func (n *Navigator) rebuildEntries() {
-	if n.hasCurrent() {
-		n.entries = make([]Entry, 0, len(n.names)+1)
-		n.entries = append(n.entries, Entry{Name: Current, path: n.dir})
+	if n.query == "" {
+		n.entries = make([]Entry, len(n.names))
 		for i, name := range n.names {
-			n.entries = append(n.entries, Entry{Name: name, path: n.paths[i]})
+			n.entries[i] = Entry{Name: name, path: n.paths[i]}
 		}
 		return
 	}
@@ -278,11 +273,24 @@ func (n *Navigator) rebuildEntries() {
 	}
 }
 
-// Reports whether entries start with Current, which is only when the query is empty and not in the jump list.
+// Reports whether the cursor can be on the current directory, which is only when the query is empty and not in the
+// jump list.
 func (n *Navigator) hasCurrent() bool {
 	return n.query == "" && !n.InJumpList()
 }
 
+// firstCursor is the top cursor position: the current directory when the cursor can be on it, otherwise the first entry.
+func (n *Navigator) firstCursor() int {
+	if n.hasCurrent() {
+		return currentCursor
+	}
+	return 0
+}
+
+// moveCursorTo puts the cursor on the entry with the path. Without one, it puts the cursor on the first position.
 func (n *Navigator) moveCursorTo(path string) {
-	n.cursor = max(0, slices.IndexFunc(n.entries, func(entry Entry) bool { return entry.path == path }))
+	n.cursor = slices.IndexFunc(n.entries, func(entry Entry) bool { return entry.path == path })
+	if n.cursor < 0 {
+		n.cursor = n.firstCursor()
+	}
 }
