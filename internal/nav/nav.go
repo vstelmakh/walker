@@ -57,9 +57,8 @@ type Navigator struct {
 	dir string
 	// origin is the jump list entry that was opened last. Back from it returns to the jump list.
 	origin string
-	names  []string
-	// paths are the full paths of names, in the same order.
-	paths   []string
+	// items are all entries of dir, or of the jump list, before the query filters them.
+	items   []Entry
 	query   string
 	entries []Entry
 	// cursor is the index of the entry under the cursor, or currentCursor.
@@ -112,7 +111,7 @@ func (n *Navigator) Entries() []Entry {
 }
 
 func (n *Navigator) Count() (matched, total int) {
-	return len(n.Entries()), len(n.names)
+	return len(n.entries), len(n.items)
 }
 
 // Cursor is the index of the entry under the cursor in Entries. It is -1 when the cursor is on the current directory.
@@ -203,14 +202,13 @@ func (n *Navigator) Back() error {
 // ToggleHidden shows or hides the hidden directories and keeps the query.
 // The cursor stays on the entry it was on. When that entry is not in the list anymore, it moves to the first row.
 func (n *Navigator) ToggleHidden() error {
-	names, paths, err := n.list(n.dir, !n.showHidden)
+	items, err := n.list(n.dir, !n.showHidden)
 	if err != nil {
 		return err
 	}
 	previous := n.Selected()
 	n.showHidden = !n.showHidden
-	n.names = names
-	n.paths = paths
+	n.items = items
 	n.rebuildEntries()
 	n.moveCursorTo(previous)
 	return nil
@@ -218,58 +216,57 @@ func (n *Navigator) ToggleHidden() error {
 
 // load moves to dir, or to the jump list when dir is empty, and puts the cursor on the entry with the cursorOn path.
 func (n *Navigator) load(dir, cursorOn string) error {
-	names, paths, err := n.list(dir, n.showHidden)
+	items, err := n.list(dir, n.showHidden)
 	if err != nil {
 		return err
 	}
 	n.dir = dir
-	n.names = names
-	n.paths = paths
+	n.items = items
 	n.query = ""
 	n.rebuildEntries()
 	n.moveCursorTo(cursorOn)
 	return nil
 }
 
-// list returns the names in dir, or in the jump list when dir is empty, and their full paths.
-func (n *Navigator) list(dir string, showHidden bool) (names, paths []string, err error) {
+// list returns the entries of dir, or of the jump list when dir is empty.
+func (n *Navigator) list(dir string, showHidden bool) ([]Entry, error) {
 	if dir == "" {
 		jumps, err := n.jumps.List(showHidden)
 		if err != nil {
-			return nil, nil, err
+			return nil, err
 		}
-		names = make([]string, len(jumps))
-		paths = make([]string, len(jumps))
+		items := make([]Entry, len(jumps))
 		for i, jump := range jumps {
-			names[i] = jump.Name
-			paths[i] = jump.Path
+			items[i] = Entry{Name: jump.Name, path: jump.Path}
 		}
-		return names, paths, nil
+		return items, nil
 	}
 
-	names, err = n.lister.List(dir, showHidden)
+	names, err := n.lister.List(dir, showHidden)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
-	paths = make([]string, len(names))
+	items := make([]Entry, len(names))
 	for i, name := range names {
-		paths[i] = filepath.Join(dir, name)
+		items[i] = Entry{Name: name, path: filepath.Join(dir, name)}
 	}
-	return names, paths, nil
+	return items, nil
 }
 
 func (n *Navigator) rebuildEntries() {
 	if n.query == "" {
-		n.entries = make([]Entry, len(n.names))
-		for i, name := range n.names {
-			n.entries[i] = Entry{Name: name, path: n.paths[i]}
-		}
+		n.entries = n.items
 		return
 	}
-	matches := n.matcher.Match(n.query, n.names)
+	names := make([]string, len(n.items))
+	for i, item := range n.items {
+		names[i] = item.Name
+	}
+	matches := n.matcher.Match(n.query, names)
 	n.entries = make([]Entry, len(matches))
 	for i, match := range matches {
-		n.entries[i] = Entry{Name: n.names[match.Index], Matched: match.Positions, path: n.paths[match.Index]}
+		n.entries[i] = n.items[match.Index]
+		n.entries[i].Matched = match.Positions
 	}
 }
 
