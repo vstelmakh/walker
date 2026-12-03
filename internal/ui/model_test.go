@@ -330,235 +330,94 @@ func TestErrorIsShownAndCleared(t *testing.T) {
 	}
 }
 
-func TestViewEmpty(t *testing.T) {
-	model := newModel(t, "/home/bob")
+func TestJumpListConfirmOpens(t *testing.T) {
+	model := newJumpListModel(t, testJumps)
 
-	assertView(t, model, " ▌/home/bob")
-	assertView(t, model, " : type to search\n"+testSeparator+"\n  no subdirectories")
-	assertView(t, model, testSeparator+"\n 0/0")
+	send(model, keyDown, keyEnter)
+
+	assertDir(t, model, "/work")
 }
 
-func TestViewScrolls(t *testing.T) {
-	model := newModel(t, "/home")
-	model.Update(tea.WindowSizeMsg{Width: 80, Height: 7})
-	separator := " " + strings.Repeat("─", 79)
-	pathRow := " ▌/home" + strings.Repeat(" ", 57) + "select directory"
+func TestJumpListSelectsOpenedJump(t *testing.T) {
+	model := newJumpListModel(t, testJumps)
 
-	assertView(t, model, pathRow+"\n : type to search\n"+separator+"\n  alice\n  bob\n"+separator+"\n 5/5")
+	cmd := send(model, keyEnter, keyEnter)
 
-	send(model, keyDown, keyDown, keyDown)
-	assertView(t, model, "  /home/carol\n : type to search\n"+separator+"\n  bob\n ▌carol\n"+separator)
-}
-
-func TestViewFitsWidth(t *testing.T) {
-	model := newModel(t, "/home")
-	model.config.Home = ""
-	model.Update(tea.WindowSizeMsg{Width: 5, Height: 10})
-
-	lines := strings.Split(model.View().Content, "\n")
-	for i, line := range lines {
-		if width := ansi.StringWidth(line); width > 5 {
-			t.Errorf("line %d width = %d, want at most 5: %q", i, width, ansi.Strip(line))
-		}
-	}
-	if got := ansi.Strip(lines[2]); got != " ────" {
-		t.Errorf("separator = %q, want %q", got, " ────")
-	}
-	if got := ansi.Strip(lines[0]); got != " ▌…me" {
-		t.Errorf("path row = %q, want %q", got, " ▌…me")
-	}
-	if got := ansi.StringWidth(lines[0]); got != 5 {
-		t.Errorf("path row width = %d, want 5", got)
+	assertQuit(t, cmd)
+	if path, ok := model.Result(); !ok || path != "/home" {
+		t.Errorf("Result() = %q, %t, want %q, true", path, ok, "/home")
 	}
 }
 
-func TestViewEmptyUntilSizeKnown(t *testing.T) {
-	navigator, err := nav.New(tree, search.Matcher{}, "/home", false)
-	if err != nil {
-		t.Fatal(err)
-	}
-	model := New(navigator, Config{Keys: DefaultKeyMap(), Theme: DefaultTheme()})
+func TestJumpListBackReturnsToJumpList(t *testing.T) {
+	model := newJumpListModel(t, testJumps)
+	send(model, keyDown, keyRight)
 
-	if view := model.View(); view.Content != "" || view.Cursor != nil {
-		t.Errorf("View() = %q, cursor %+v, want empty", view.Content, view.Cursor)
-	}
-}
+	send(model, keyLeft)
 
-func TestViewFitsNarrowWidth(t *testing.T) {
-	states := map[string][]tea.Msg{
-		"current selected": nil,
-		"entry selected":   {keyDown},
-		"query":            typed("a"),
-		"no matches":       typed("zz"),
-		"error":            {keyDown, keyDown, keyRight},
-	}
-	for name, msgs := range states {
-		for width := 1; width <= 10; width++ {
-			model := newModel(t, "/home")
-			model.Update(tea.WindowSizeMsg{Width: width, Height: testHeight})
-			send(model, msgs...)
-
-			for i, line := range strings.Split(model.View().Content, "\n") {
-				if got := ansi.StringWidth(line); got > width {
-					t.Errorf("%s, width %d, line %d width = %d: %q", name, width, i, got, ansi.Strip(line))
-				}
-			}
-		}
+	assertDir(t, model, "")
+	if got := model.navigator.Cursor(); got != 1 {
+		t.Errorf("Cursor() = %d, want 1", got)
 	}
 }
 
-func TestViewPathRow(t *testing.T) {
-	theme := DefaultTheme()
-	marker := leftPadding + theme.Marker.Render(theme.MarkerSymbol)
-	tests := []struct {
-		name  string
-		dir   string
-		width int
-		down  int
-		want  string
-	}{
-		{name: "selected", dir: "/home", width: 60, down: 0, want: marker + theme.Selected.Render("/home")},
-		{name: "entry", dir: "/home", width: 60, down: 1, want: "  " + theme.Path.Render("/home/") + theme.PathPreview.Render("alice")},
-		{name: "root", dir: "/", width: 60, down: 1, want: "  " + theme.Path.Render("/") + theme.PathPreview.Render("home")},
-		{name: "cut path", dir: "/home", width: 9, down: 1, want: "  " + theme.Path.Render("…/") + theme.PathPreview.Render("alice")},
-		{name: "cut preview", dir: "/home", width: 5, down: 1, want: "  " + theme.Path.Render("") + theme.PathPreview.Render("…ce")},
-	}
-	for _, test := range tests {
-		t.Run(test.name, func(t *testing.T) {
-			model := newModel(t, test.dir)
-			model.Update(tea.WindowSizeMsg{Width: test.width, Height: 10})
-			for range test.down {
-				send(model, keyDown)
-			}
+func TestJumpListBackDoesNothing(t *testing.T) {
+	model := newJumpListModel(t, testJumps)
+	send(model, keyDown)
 
-			row := strings.Split(model.View().Content, "\n")[0]
-			if !strings.HasPrefix(row, test.want) {
-				t.Errorf("path row = %q, want prefix %q", row, test.want)
-			}
-		})
+	cmd := send(model, keyLeft, keyBack)
+
+	if cmd != nil {
+		t.Errorf("command = %v, want nil", cmd)
+	}
+	assertDir(t, model, "")
+	if got := model.navigator.Cursor(); got != 1 {
+		t.Errorf("Cursor() = %d, want 1", got)
 	}
 }
 
-func TestViewSelectHint(t *testing.T) {
-	tests := []struct {
-		name  string
-		width int
-		down  int
-		want  string
-	}{
-		{name: "fits", width: 25, want: " ▌/home  select directory"},
-		{name: "too narrow", width: 24, want: " ▌/home"},
-		{name: "entry selected", width: 25, down: 1, want: "  /home/alice"},
+func TestJumpListCancel(t *testing.T) {
+	model := newJumpListModel(t, testJumps)
+	send(model, typed("wo")...)
+
+	if cmd := send(model, keyEsc); cmd != nil {
+		t.Fatalf("command = %v, want nil", cmd)
 	}
-	for _, test := range tests {
-		t.Run(test.name, func(t *testing.T) {
-			model := newModel(t, "/home")
-			model.Update(tea.WindowSizeMsg{Width: test.width, Height: 10})
-			for range test.down {
-				send(model, keyDown)
-			}
-
-			row := strings.Split(model.View().Content, "\n")[0]
-			if got := strings.TrimRight(ansi.Strip(row), " "); got != test.want {
-				t.Errorf("path row = %q, want %q", got, test.want)
-			}
-			if got := ansi.StringWidth(row); test.down == 0 && got != test.width {
-				t.Errorf("path row width = %d, want %d", got, test.width)
-			}
-		})
-	}
-}
-
-func TestViewPromptStyle(t *testing.T) {
-	model := newModel(t, "/home")
-	theme := model.config.Theme
-	idle := leftPadding + theme.Prompt.Render(theme.PromptSymbol)
-	active := leftPadding + theme.PromptWithQuery.Render(theme.PromptSymbol)
-	searchLine := func() string { return strings.Split(model.View().Content, "\n")[1] }
-
-	if line := searchLine(); !strings.HasPrefix(line, idle) {
-		t.Errorf("search line = %q, want prefix %q", line, idle)
-	}
-
-	send(model, typed("a")...)
-	if line := searchLine(); !strings.HasPrefix(line, active) {
-		t.Errorf("search line = %q, want prefix %q", line, active)
-	}
-
-	send(model, keyBack)
-	if line := searchLine(); !strings.HasPrefix(line, idle) {
-		t.Errorf("search line = %q, want prefix %q", line, idle)
-	}
-}
-
-func TestViewHome(t *testing.T) {
-	model := newModel(t, "/home")
-	model.config.Home = "/home"
-
-	assertView(t, model, " ▌~")
-}
-
-func TestViewHighlightsMatches(t *testing.T) {
-	model := newModel(t, "/home")
-
-	send(model, typed("bo")...)
-
-	theme := model.config.Theme
-	want := theme.SelectedMatch.Render("bo") + theme.Selected.Render("b")
-	if content := model.View().Content; !strings.Contains(content, want) {
-		t.Errorf("View() does not contain the highlighted match %q:\n%q", want, content)
-	}
-}
-
-func TestViewHints(t *testing.T) {
-	model := newModel(t, "/home")
-	assertView(t, model, "↵ select  ← back  esc cancel")
+	assertQuery(t, model, "")
 
 	send(model, keyDown)
-	assertView(t, model, "↵ open  ← back  esc top")
-
-	send(model, typed("b")...)
-	assertView(t, model, "↵ open  ← back  esc clear")
+	assertQuit(t, send(model, keyEsc))
+	assertCancelled(t, model)
 }
 
-func TestViewCustomTexts(t *testing.T) {
-	model := newModel(t, "/home")
-	model.config.Theme.HintSelectText = "pick"
-	model.config.Theme.HintBackText = "up"
-	model.config.Theme.HintCancelText = "quit"
-	model.config.Theme.ErrorPrefix = "oops: "
-	model.config.Theme.KeyLabels = map[string]string{"enter": "RET"}
+func TestJumpListSearch(t *testing.T) {
+	model := newJumpListModel(t, testJumps)
 
-	assertView(t, model, "RET pick  left up  esc quit")
+	send(model, typed("wo")...)
+	send(model, keyEnter)
 
-	send(model, keyDown, keyRight)
-	assertView(t, model, "oops: permission denied")
+	assertDir(t, model, "/work")
 }
 
-func TestViewCounter(t *testing.T) {
-	model := newModel(t, "/home")
-	assertView(t, model, " 5/5")
-
-	send(model, typed("ca")...)
-	assertView(t, model, " 1/5")
-}
-
-func TestViewHiddenState(t *testing.T) {
-	model := newModel(t, "/home")
-	assertView(t, model, " 5/5  ○ hidden ")
-
-	send(model, keyCtrlH)
-	assertView(t, model, " 5/5  ● hidden ")
-}
-
-func TestViewCursor(t *testing.T) {
-	model := newModel(t, "/home")
-
-	send(model, typed("bo")...)
-
-	cursor := model.View().Cursor
-	if cursor == nil || cursor.X != 5 || cursor.Y != 1 {
-		t.Errorf("Cursor = %+v, want X 5, Y 1", cursor)
+func TestSanitizePaste(t *testing.T) {
+	tests := []struct {
+		name, in, want string
+	}{
+		{name: "plain", in: "car", want: "car"},
+		{name: "spaces stay", in: "my dir", want: "my dir"},
+		{name: "first line", in: "car\nbob", want: "car"},
+		{name: "windows newline", in: "car\r\nbob", want: "car"},
+		{name: "carriage return", in: "car\rbob", want: "car"},
+		{name: "leading newline", in: "\ncar", want: ""},
+		{name: "control characters", in: "c\ta\x1br\x00", want: "car"},
+		{name: "unicode", in: "тека", want: "тека"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			if got := sanitizePaste(test.in); got != test.want {
+				t.Errorf("sanitizePaste(%q) = %q, want %q", test.in, got, test.want)
+			}
+		})
 	}
 }
 
@@ -589,6 +448,25 @@ func newModel(t *testing.T, dir string) *Model {
 	navigator, err := nav.New(tree, search.Matcher{}, dir, false)
 	if err != nil {
 		t.Fatalf("nav.New() error: %v", err)
+	}
+	model := New(navigator, Config{Keys: DefaultKeyMap(), Theme: DefaultTheme()})
+	model.Update(tea.WindowSizeMsg{Width: testWidth, Height: testHeight})
+	return model
+}
+
+type fakeJumps []nav.Jump
+
+func (f fakeJumps) List(bool) ([]nav.Jump, error) {
+	return f, nil
+}
+
+var testJumps = fakeJumps{{Name: "~/home", Path: "/home"}, {Name: "~/work", Path: "/work"}}
+
+func newJumpListModel(t *testing.T, jumps fakeJumps) *Model {
+	t.Helper()
+	navigator, err := nav.NewJumpList(tree, jumps, search.Matcher{}, false)
+	if err != nil {
+		t.Fatalf("nav.NewJumpList() error: %v", err)
 	}
 	model := New(navigator, Config{Keys: DefaultKeyMap(), Theme: DefaultTheme()})
 	model.Update(tea.WindowSizeMsg{Width: testWidth, Height: testHeight})

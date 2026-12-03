@@ -2,24 +2,14 @@
 package ui
 
 import (
-	"fmt"
-	"path/filepath"
 	"slices"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 
 	tea "charm.land/bubbletea/v2"
-	"github.com/charmbracelet/x/ansi"
 
 	"github.com/vstelmakh/walker/internal/nav"
-)
-
-const (
-	leftPadding = " "
-	// nonListHeight is the number of rows around the list: the path row, the search line, two separators and the footer.
-	nonListHeight    = 5
-	minFooterGap     = 2
-	minSelectHintGap = 2
 )
 
 type Config struct {
@@ -142,10 +132,13 @@ func (m *Model) confirmAction() confirmAction {
 }
 
 // Clears the query first, then moves the cursor to the current directory, then quits.
+// The jump list has no current directory, so it quits right after the query is clear.
 func (m *Model) cancelAction() cancelAction {
 	switch {
 	case m.navigator.Query() != "":
 		return cancelClear
+	case m.navigator.InJumpList():
+		return cancelQuit
 	case !m.navigator.AtCurrent():
 		return cancelTop
 	default:
@@ -166,193 +159,15 @@ func dropLastRune(s string) string {
 	return s[:len(s)-size]
 }
 
-// View is empty until the terminal size is known.
-func (m *Model) View() tea.View {
-	view := tea.NewView("")
-	view.AltScreen = true
-	if m.width == 0 || m.height == 0 {
-		return view
-	}
-
-	lines := []string{m.pathRow(), m.searchLine(), m.separator()}
-	lines = append(lines, m.list()...)
-	lines = append(lines, m.separator(), m.footer())
-	for i, line := range lines {
-		lines[i] = ansi.Truncate(line, m.width, "")
-	}
-
-	view.SetContent(strings.Join(lines, "\n"))
-	view.Cursor = tea.NewCursor(m.cursorX(), 1)
-	view.Cursor.Shape = tea.CursorBar
-	return view
-}
-
-func (m *Model) separator() string {
-	theme := m.config.Theme
-	return leftPadding + theme.Separator.Render(strings.Repeat(theme.SeparatorSymbol, m.contentWidth()))
-}
-
-// pathRow shows the current directory. The row stands for nav.Current, so it is selected when the cursor is on it.
-// Otherwise, it ends with the name of the selected entry as a preview of the target path.
-func (m *Model) pathRow() string {
-	theme := m.config.Theme
-	selected := m.navigator.AtCurrent()
-	path := abbreviateHome(m.navigator.Dir(), m.config.Home)
-	preview := ""
-	if entries := m.navigator.Entries(); len(entries) > 0 && !selected {
-		preview = entries[m.navigator.Cursor()].Name
-		if !strings.HasSuffix(path, string(filepath.Separator)) {
-			path += string(filepath.Separator)
+// Keeps the first line of pasted text and drops the control characters.
+func sanitizePaste(s string) string {
+	s, _, _ = strings.Cut(strings.ReplaceAll(s, "\r", "\n"), "\n")
+	return strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) {
+			return -1
 		}
-	}
-
-	line := path + preview
-	line = truncateLeft(line, m.rowWidth(), theme.EllipsisSymbol)
-	// When the truncation cuts into the preview, all of the line is the preview.
-	split := 0
-	if strings.HasSuffix(line, preview) {
-		split = len(line) - len(preview)
-	}
-	if !selected {
-		return m.listRow(theme.Path.Render(line[:split])+theme.PathPreview.Render(line[split:]), false)
-	}
-	return m.listRow(theme.Selected.Render(line)+m.selectHint(ansi.StringWidth(line)), true)
-}
-
-// selectHint is right-aligned and includes the space before it. It is empty when it does not fit next to the path.
-func (m *Model) selectHint(pathWidth int) string {
-	theme := m.config.Theme
-	hint := theme.SelectHintText
-	space := m.rowWidth() - pathWidth - ansi.StringWidth(hint)
-	if hint == "" || space < minSelectHintGap {
-		return ""
-	}
-	return theme.Selected.Render(strings.Repeat(" ", space)) + theme.SelectHint.Render(hint)
-}
-
-func (m *Model) searchLine() string {
-	theme := m.config.Theme
-	query := m.navigator.Query()
-	prompt := theme.Prompt
-	if query != "" {
-		prompt = theme.PromptWithQuery
-	}
-	line := leftPadding + prompt.Render(theme.PromptSymbol)
-	width := m.contentWidth() - ansi.StringWidth(theme.PromptSymbol)
-	if query == "" {
-		return line + theme.Placeholder.Render(ansi.Truncate(theme.PlaceholderText, max(0, width), theme.EllipsisSymbol))
-	}
-	// One cell stays free for the terminal cursor after the query.
-	return line + theme.Query.Render(truncateLeft(query, max(0, width-1), theme.EllipsisSymbol))
-}
-
-func (m *Model) cursorX() int {
-	x := ansi.StringWidth(leftPadding + m.config.Theme.PromptSymbol + m.navigator.Query())
-	return min(x, m.width-1)
-}
-
-func (m *Model) list() []string {
-	theme := m.config.Theme
-	entries, cursor := m.navigator.Entries(), m.navigator.Cursor()
-	height := m.listHeight()
-
-	var lines []string
-	if len(entries) == 0 {
-		text := theme.NoSubdirectoriesText
-		if m.navigator.Query() != "" {
-			text = theme.NoMatchesText
-		}
-		text = ansi.Truncate(text, m.rowWidth(), theme.EllipsisSymbol)
-		lines = append(lines, m.listRow(theme.EmptyList.Render(text), false))
-	}
-	end := min(len(entries), m.offset+height)
-	for i := m.offset; i < end; i++ {
-		lines = append(lines, m.entry(entries[i], i == cursor))
-	}
-	for len(lines) < height {
-		lines = append(lines, "")
-	}
-	return lines
-}
-
-func (m *Model) entry(entry nav.Entry, selected bool) string {
-	theme := m.config.Theme
-	base, match := theme.Entry, theme.EntryMatch
-	if selected {
-		base, match = theme.Selected, theme.SelectedMatch
-	}
-
-	text := highlight(entry.Name, entry.Matched, base, match)
-	if width := m.rowWidth(); ansi.StringWidth(text) > width {
-		text = ansi.Truncate(text, width, base.Render(theme.EllipsisSymbol))
-	}
-	return m.listRow(text, selected)
-}
-
-// listRow starts a selected row with the marker and fills it to the full width.
-// Other rows start with spaces of the marker width, so the text lines up.
-func (m *Model) listRow(text string, selected bool) string {
-	theme := m.config.Theme
-	if !selected {
-		return leftPadding + strings.Repeat(" ", ansi.StringWidth(theme.MarkerSymbol)) + text
-	}
-	line := leftPadding + theme.Marker.Render(theme.MarkerSymbol) + text
-	if fill := m.width - ansi.StringWidth(line); fill > 0 {
-		line += theme.Selected.Render(strings.Repeat(" ", fill))
-	}
-	return line
-}
-
-func (m *Model) footer() string {
-	theme := m.config.Theme
-	matched, total := m.navigator.Count()
-	left := theme.Counter.Render(fmt.Sprintf("%d/%d  %s", matched, total, theme.hiddenState(m.navigator.ShowHidden())))
-
-	right := theme.Hint.Render(m.hints())
-	if m.err != nil {
-		right = theme.Error.Render(theme.ErrorPrefix + m.err.Error())
-	}
-
-	width := m.contentWidth()
-	space := width - ansi.StringWidth(left) - minFooterGap
-	if ansi.StringWidth(right) > space {
-		right = ansi.Truncate(right, max(0, space), theme.EllipsisSymbol)
-	}
-	gap := width - ansi.StringWidth(left) - ansi.StringWidth(right)
-	return leftPadding + left + strings.Repeat(" ", max(0, gap)) + right
-}
-
-func (m *Model) hints() string {
-	keys, theme := m.config.Keys, m.config.Theme
-	var hints []string
-	for _, hint := range []struct {
-		keys   []string
-		action string
-	}{
-		{keys: keys.Confirm, action: theme.confirmHint(m.confirmAction())},
-		{keys: keys.Back, action: theme.HintBackText},
-		{keys: keys.Cancel, action: theme.cancelHint(m.cancelAction())},
-	} {
-		if label := firstKeyLabel(hint.keys, theme.KeyLabels); label != "" {
-			hints = append(hints, label+" "+hint.action)
-		}
-	}
-	return strings.Join(hints, "  ")
-}
-
-// Returns the width for the text of a list row.
-func (m *Model) rowWidth() int {
-	return max(0, m.contentWidth()-ansi.StringWidth(m.config.Theme.MarkerSymbol))
-}
-
-// Returns the width without the padding.
-func (m *Model) contentWidth() int {
-	return max(0, m.width-ansi.StringWidth(leftPadding))
-}
-
-// Returns the number of rows for the list. It is at least one.
-func (m *Model) listHeight() int {
-	return max(1, m.height-nonListHeight)
+		return r
+	}, s)
 }
 
 // Returns the first visible index that keeps the cursor inside the window. Returns zero for a height of zero.

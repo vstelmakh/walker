@@ -44,18 +44,13 @@ func run(args []string) error {
 		return nil
 	}
 
-	start, err := startDir(opts.Dir)
-	if err != nil {
-		return err
-	}
-
-	navigator, err := nav.New(dirs.Lister{}, search.Matcher{}, start, cfg.ShowHidden)
-	if err != nil {
-		return err
-	}
-
-	// Without a home directory, the header shows full paths, so the error is not fatal.
+	// Without a home directory, the paths are shown in full and "~" is not expanded, so the error is not fatal here.
 	home, _ := os.UserHomeDir()
+	navigator, err := newNavigator(opts.Dir, cfg, home)
+	if err != nil {
+		return err
+	}
+
 	model := ui.New(navigator, ui.Config{Keys: ui.DefaultKeyMap(), Theme: ui.DefaultTheme(), Home: home})
 	if _, err := tea.NewProgram(model, tea.WithOutput(os.Stderr)).Run(); err != nil {
 		if errors.Is(err, tea.ErrInterrupted) {
@@ -70,6 +65,19 @@ func run(args []string) error {
 	}
 	fmt.Println(path)
 	return nil
+}
+
+// newNavigator starts in the jump list when there are globs, otherwise in dir.
+func newNavigator(dir string, cfg config.Config, home string) (*nav.Navigator, error) {
+	if len(cfg.Globs) > 0 {
+		jumps := dirs.GlobLister{Patterns: cfg.Globs, Home: home}
+		return nav.NewJumpList(dirs.Lister{}, jumps, search.Matcher{}, cfg.ShowHidden)
+	}
+	start, err := startDir(dir)
+	if err != nil {
+		return nil, err
+	}
+	return nav.New(dirs.Lister{}, search.Matcher{}, start, cfg.ShowHidden)
 }
 
 func startDir(dir string) (string, error) {

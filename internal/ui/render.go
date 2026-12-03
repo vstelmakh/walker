@@ -1,27 +1,12 @@
 package ui
 
 import (
-	"path/filepath"
+	"slices"
 	"strings"
-	"unicode"
 
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 )
-
-// Shows the home directory and paths inside it with "~".
-func abbreviateHome(dir, home string) string {
-	if home == "" {
-		return dir
-	}
-	if dir == home {
-		return "~"
-	}
-	if rest, ok := strings.CutPrefix(dir, home+string(filepath.Separator)); ok {
-		return "~" + string(filepath.Separator) + rest
-	}
-	return dir
-}
 
 // Keeps the end of a string and starts it with the ellipsis when it cuts.
 func truncateLeft(s string, width int, ellipsis string) string {
@@ -30,17 +15,6 @@ func truncateLeft(s string, width int, ellipsis string) string {
 		return s
 	}
 	return ellipsis + ansi.TruncateLeft(s, excess+ansi.StringWidth(ellipsis), "")
-}
-
-// Keeps the first line of pasted text and drops the control characters.
-func sanitizePaste(s string) string {
-	s, _, _ = strings.Cut(strings.ReplaceAll(s, "\r", "\n"), "\n")
-	return strings.Map(func(r rune) rune {
-		if unicode.IsControl(r) {
-			return -1
-		}
-		return r
-	}, s)
 }
 
 func highlight(s string, positions []int, base, match lipgloss.Style) string {
@@ -70,6 +44,16 @@ func highlight(s string, positions []int, base, match lipgloss.Style) string {
 	}
 	flush(len(s))
 	return b.String()
+}
+
+// positionsFrom returns the positions at or after offset, made relative to offset. The positions must be ascending.
+func positionsFrom(positions []int, offset int) []int {
+	start, _ := slices.BinarySearch(positions, offset)
+	shifted := make([]int, len(positions)-start)
+	for i, position := range positions[start:] {
+		shifted[i] = position - offset
+	}
+	return shifted
 }
 
 func firstKeyLabel(keys []string, labels map[string]string) string {

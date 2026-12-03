@@ -353,6 +353,203 @@ func TestCount(t *testing.T) {
 	assertCount(t, navigator, 0, 3)
 }
 
+// fakeJumps returns errDenied when it is nil.
+type fakeJumps []Jump
+
+func (f fakeJumps) List(showHidden bool) ([]Jump, error) {
+	if f == nil {
+		return nil, errDenied
+	}
+	if showHidden {
+		return f, nil
+	}
+	return slices.DeleteFunc(slices.Clone(f), func(jump Jump) bool { return strings.Contains(jump.Path, "/.") }), nil
+}
+
+var jumps = fakeJumps{
+	{Name: "~/app", Path: "/work/app"},
+	{Name: "~/bob", Path: "/home/bob"},
+	{Name: "~/home", Path: "/home"},
+	{Name: "~/work/.git", Path: "/work/.git"},
+}
+
+func TestNewJumpList(t *testing.T) {
+	navigator := mustNewJumpList(t)
+
+	assertState(t, navigator, "", []string{"~/app", "~/bob", "~/home"}, 0)
+	assertCount(t, navigator, 3, 3)
+	if !navigator.InJumpList() {
+		t.Error("InJumpList() = false, want true")
+	}
+	if navigator.AtCurrent() {
+		t.Error("AtCurrent() = true, want false")
+	}
+}
+
+func TestNewJumpListError(t *testing.T) {
+	_, err := NewJumpList(tree, fakeJumps(nil), prefixMatcher{}, false)
+	if !errors.Is(err, errDenied) {
+		t.Fatalf("NewJumpList() error = %v, want %v", err, errDenied)
+	}
+}
+
+func TestNewJumpListEmpty(t *testing.T) {
+	navigator, err := NewJumpList(tree, fakeJumps{}, prefixMatcher{}, false)
+	mustSucceed(t, err)
+
+	mustSucceed(t, navigator.Open())
+
+	assertState(t, navigator, "", []string{}, 0)
+	if got := navigator.Selected(); got != "" {
+		t.Errorf("Selected() = %q, want empty", got)
+	}
+}
+
+func TestJumpListSelected(t *testing.T) {
+	navigator := mustNewJumpList(t)
+	navigator.MoveDown()
+
+	if got := navigator.Selected(); got != "/home/bob" {
+		t.Errorf("Selected() = %q, want %q", got, "/home/bob")
+	}
+}
+
+func TestJumpListMoveToCurrent(t *testing.T) {
+	navigator := mustNewJumpList(t)
+	navigator.MoveDown()
+
+	navigator.MoveToCurrent()
+
+	assertCursor(t, navigator, 1)
+}
+
+func TestJumpListUpDown(t *testing.T) {
+	navigator := mustNewJumpList(t)
+
+	navigator.MoveUp()
+	assertCursor(t, navigator, 0)
+
+	navigator.MoveDown()
+	navigator.MoveDown()
+	navigator.MoveDown()
+	assertCursor(t, navigator, 2)
+}
+
+func TestJumpListOpen(t *testing.T) {
+	navigator := mustNewJumpList(t)
+	navigator.MoveDown()
+	navigator.MoveDown()
+
+	mustSucceed(t, navigator.Open())
+
+	assertState(t, navigator, "/home", []string{"alice", "bob", "carol"}, -1)
+	if navigator.InJumpList() {
+		t.Error("InJumpList() = true, want false")
+	}
+}
+
+func TestJumpListOpenError(t *testing.T) {
+	navigator, err := NewJumpList(tree, fakeJumps{{Name: "~/missing", Path: "/missing"}}, prefixMatcher{}, false)
+	mustSucceed(t, err)
+
+	if err := navigator.Open(); !errors.Is(err, errDenied) {
+		t.Fatalf("Open() error = %v, want %v", err, errDenied)
+	}
+
+	assertState(t, navigator, "", []string{"~/missing"}, 0)
+}
+
+func TestJumpListBackReturnsToJumpList(t *testing.T) {
+	navigator := mustNewJumpList(t)
+	navigator.MoveDown()
+	navigator.MoveDown()
+	mustSucceed(t, navigator.Open())
+	navigator.MoveDown()
+	navigator.MoveDown()
+	mustSucceed(t, navigator.Open())
+
+	mustSucceed(t, navigator.Back())
+	assertState(t, navigator, "/home", []string{"alice", "bob", "carol"}, 1)
+
+	mustSucceed(t, navigator.Back())
+	assertState(t, navigator, "", []string{"~/app", "~/bob", "~/home"}, 2)
+}
+
+func TestJumpListBackFromNestedJump(t *testing.T) {
+	navigator := mustNewJumpList(t)
+	navigator.MoveDown()
+	mustSucceed(t, navigator.Open())
+
+	mustSucceed(t, navigator.Back())
+
+	assertState(t, navigator, "", []string{"~/app", "~/bob", "~/home"}, 1)
+}
+
+func TestJumpListBack(t *testing.T) {
+	navigator := mustNewJumpList(t)
+	navigator.MoveDown()
+
+	mustSucceed(t, navigator.Back())
+
+	assertState(t, navigator, "", []string{"~/app", "~/bob", "~/home"}, 1)
+}
+
+func TestJumpListBackError(t *testing.T) {
+	navigator := mustNewJumpList(t)
+	mustSucceed(t, navigator.Open())
+	navigator.jumps = fakeJumps(nil)
+
+	if err := navigator.Back(); !errors.Is(err, errDenied) {
+		t.Fatalf("Back() error = %v, want %v", err, errDenied)
+	}
+
+	assertState(t, navigator, "/work/app", []string{}, -1)
+}
+
+func TestJumpListSetQuery(t *testing.T) {
+	navigator := mustNewJumpList(t)
+
+	navigator.SetQuery("~/b")
+	assertState(t, navigator, "", []string{"~/bob"}, 0)
+	if got := navigator.Selected(); got != "/home/bob" {
+		t.Errorf("Selected() = %q, want %q", got, "/home/bob")
+	}
+
+	navigator.SetQuery("")
+	assertState(t, navigator, "", []string{"~/app", "~/bob", "~/home"}, 1)
+}
+
+func TestJumpListToggleHidden(t *testing.T) {
+	navigator := mustNewJumpList(t)
+	navigator.MoveDown()
+	navigator.MoveDown()
+
+	mustSucceed(t, navigator.ToggleHidden())
+	assertState(t, navigator, "", []string{"~/app", "~/bob", "~/home", "~/work/.git"}, 2)
+
+	mustSucceed(t, navigator.ToggleHidden())
+	assertState(t, navigator, "", []string{"~/app", "~/bob", "~/home"}, 2)
+}
+
+func TestJumpListToggleHiddenStaysAfterBack(t *testing.T) {
+	navigator := mustNewJumpList(t)
+	mustSucceed(t, navigator.Open())
+	mustSucceed(t, navigator.ToggleHidden())
+
+	mustSucceed(t, navigator.Back())
+
+	assertState(t, navigator, "", []string{"~/app", "~/bob", "~/home", "~/work/.git"}, 0)
+}
+
+func mustNewJumpList(t *testing.T) *Navigator {
+	t.Helper()
+	navigator, err := NewJumpList(tree, jumps, prefixMatcher{}, false)
+	if err != nil {
+		t.Fatalf("NewJumpList() error: %v", err)
+	}
+	return navigator
+}
+
 func mustNew(t *testing.T, dir string) *Navigator {
 	t.Helper()
 	navigator, err := New(tree, prefixMatcher{}, dir, false)

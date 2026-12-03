@@ -1,27 +1,11 @@
 package ui
 
 import (
+	"slices"
 	"testing"
 
 	"charm.land/lipgloss/v2"
 )
-
-func TestAbbreviateHome(t *testing.T) {
-	tests := []struct {
-		dir, home, want string
-	}{
-		{dir: "/home/alice", home: "/home/alice", want: "~"},
-		{dir: "/home/alice/projects", home: "/home/alice", want: "~/projects"},
-		{dir: "/home/alicia", home: "/home/alice", want: "/home/alicia"},
-		{dir: "/tmp", home: "/home/alice", want: "/tmp"},
-		{dir: "/home/alice", home: "", want: "/home/alice"},
-	}
-	for _, test := range tests {
-		if got := abbreviateHome(test.dir, test.home); got != test.want {
-			t.Errorf("abbreviateHome(%q, %q) = %q, want %q", test.dir, test.home, got, test.want)
-		}
-	}
-}
 
 func TestTruncateLeft(t *testing.T) {
 	tests := []struct {
@@ -64,6 +48,27 @@ func TestHighlight(t *testing.T) {
 	}
 }
 
+func TestPositionsFrom(t *testing.T) {
+	tests := []struct {
+		name      string
+		positions []int
+		offset    int
+		want      []int
+	}{
+		{name: "no positions", positions: nil, offset: 2, want: []int{}},
+		{name: "zero offset", positions: []int{0, 3}, offset: 0, want: []int{0, 3}},
+		{name: "drops before offset", positions: []int{0, 2, 5}, offset: 2, want: []int{0, 3}},
+		{name: "all before offset", positions: []int{0, 1}, offset: 4, want: []int{}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			if got := positionsFrom(test.positions, test.offset); !slices.Equal(got, test.want) {
+				t.Errorf("positionsFrom(%v, %d) = %v, want %v", test.positions, test.offset, got, test.want)
+			}
+		})
+	}
+}
+
 func TestFirstKeyLabel(t *testing.T) {
 	tests := []struct {
 		keys []string
@@ -77,27 +82,5 @@ func TestFirstKeyLabel(t *testing.T) {
 		if got := firstKeyLabel(test.keys, DefaultTheme().KeyLabels); got != test.want {
 			t.Errorf("firstKeyLabel(%q) = %q, want %q", test.keys, got, test.want)
 		}
-	}
-}
-
-func TestSanitizePaste(t *testing.T) {
-	tests := []struct {
-		name, in, want string
-	}{
-		{name: "plain", in: "car", want: "car"},
-		{name: "spaces stay", in: "my dir", want: "my dir"},
-		{name: "first line", in: "car\nbob", want: "car"},
-		{name: "windows newline", in: "car\r\nbob", want: "car"},
-		{name: "carriage return", in: "car\rbob", want: "car"},
-		{name: "leading newline", in: "\ncar", want: ""},
-		{name: "control characters", in: "c\ta\x1br\x00", want: "car"},
-		{name: "unicode", in: "тека", want: "тека"},
-	}
-	for _, test := range tests {
-		t.Run(test.name, func(t *testing.T) {
-			if got := sanitizePaste(test.in); got != test.want {
-				t.Errorf("sanitizePaste(%q) = %q, want %q", test.in, got, test.want)
-			}
-		})
 	}
 }

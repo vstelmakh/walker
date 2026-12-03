@@ -2,6 +2,10 @@
 All notable changes to this project are documented in this file.  
 Releases following [Semantic Versioning](https://semver.org/spec/v2.0.0.html) specification.  
 
+## 1.2.0
+- Added `--glob` option to search and jump across the directories that match glob patterns, see [Jump List](./README.md#jump-list)
+  - The search looks at the last directory of each path, add a `/` to search the full path
+
 ## 1.1.1
 - Added footer indicator that shows if hidden directories are displayed
 
